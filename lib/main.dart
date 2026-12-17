@@ -1,3 +1,4 @@
+import 'seed.dart';
 import 'menu_store.dart';
 import 'admin.dart';
 import 'orders.dart';
@@ -16,6 +17,7 @@ import 'menu.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final shop = Shop(await openStore(databaseFactory));
+  await installMenu(shop.db);
   await shop.refresh();
   runApp(AbayaApp(await SharedPreferences.getInstance(), shop: shop));
 }

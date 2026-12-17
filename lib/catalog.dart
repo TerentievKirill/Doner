@@ -19,6 +19,7 @@ class Dish {
 
   final int id;
   final int price;
+  bool get promo => _row['promo'] == 1;
   final String portion;
   final String? photo;
   final RowData _row;

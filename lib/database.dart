@@ -4,8 +4,14 @@ import 'package:sqflite/sqflite.dart';
 Future<Database> openStore(DatabaseFactory factory, {String? file}) async {
   final location = file ?? path.join(await factory.getDatabasesPath(), 'abaya.db');
   return factory.openDatabase(location, options: OpenDatabaseOptions(
-    version: 2,
-    onUpgrade: (db, old, next) => db.execute(sessionTable),
+    version: 3,
+    onUpgrade: (db, old, next) async {
+      if (old < 2) await db.execute(sessionTable);
+      if (old < 3) {
+        await db.execute(importTable);
+        await db.execute('ALTER TABLE products ADD COLUMN promo INTEGER NOT NULL DEFAULT 0');
+      }
+    },
     onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
     onCreate: (db, version) async {
       for (final statement in schema) {
@@ -16,7 +22,9 @@ Future<Database> openStore(DatabaseFactory factory, {String? file}) async {
 }
 
 const sessionTable = "CREATE TABLE session(id INTEGER PRIMARY KEY CHECK(id=1), user_id INTEGER NOT NULL REFERENCES users(id))";
+const importTable = 'CREATE TABLE menu_imports(id TEXT PRIMARY KEY)';
 const schema = [
+  importTable,
   sessionTable,
   '''CREATE TABLE users(
     id INTEGER PRIMARY KEY, phone TEXT UNIQUE NOT NULL, name TEXT,
@@ -30,6 +38,7 @@ const schema = [
     name_ru TEXT NOT NULL, name_kk TEXT NOT NULL,
     description_ru TEXT NOT NULL DEFAULT '', description_kk TEXT NOT NULL DEFAULT '',
     price INTEGER NOT NULL CHECK(typeof(price)='integer' AND price>0),
+    promo INTEGER NOT NULL DEFAULT 0,
     portion TEXT NOT NULL, photo TEXT,
     available INTEGER NOT NULL DEFAULT 1 CHECK(available IN (0,1)))''',
   '''CREATE TABLE orders(

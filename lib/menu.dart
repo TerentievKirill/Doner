@@ -92,6 +92,8 @@ class _MenuState extends State<Menu> {
                     Expanded(child: Padding(
                       padding: const EdgeInsets.all(12),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        if (dish.promo) Text(t.promo, style:const TextStyle(
+                          color:Venue.accent,fontWeight:FontWeight.bold)),
                         Text(dish.name(lang), style: Theme.of(context).textTheme.titleMedium),
                         Text(dish.description(lang), maxLines: 2, overflow: TextOverflow.ellipsis),
                         const SizedBox(height: 8),
@@ -130,7 +132,11 @@ class Photo extends StatelessWidget {
     const fallback = ColoredBox(color: Color(0xffffe6cf),
       child: Center(child: Icon(Venue.logo, size: 42, color: Venue.accent)));
     return SizedBox(width: width, height: height,
-      child: path == null || path!.isEmpty ? fallback : Image.file(
+      child: path == null || path!.isEmpty ? fallback :
+        path!.startsWith('assets/menu/')
+          ? ColoredBox(color:const Color(0xfffcf6ee), child:Image.asset(path!,
+              fit:BoxFit.contain, errorBuilder:(_, error, stack) => fallback))
+          : Image.file(
         File(path!), fit: BoxFit.cover, cacheWidth: 900,
         errorBuilder: (_, error, stack) => fallback));
   }
@@ -161,7 +167,7 @@ class _DetailsState extends State<Details> {
           child: Photo(dish.photo, height: 220)),
         const SizedBox(height: 16),
         Text(dish.name(lang), style: Theme.of(context).textTheme.headlineSmall),
-        Text(dish.portion),
+        if (dish.portion.isNotEmpty) Text(dish.portion),
         const SizedBox(height: 12),
         Text(dish.description(lang)),
         const SizedBox(height: 16),

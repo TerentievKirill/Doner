@@ -162,6 +162,7 @@ class _MenuEditorState extends State<MenuEditor> {
   late int? group = (widget.row?['category_id'] as int?) ?? widget.filter ??
       (widget.groups.firstOrNull?['id'] as int?);
   late bool available = widget.row?['available'] != 0;
+  late bool promo = widget.row?['promo'] == 1;
   String? picked;
   bool busy = false;
 
@@ -184,6 +185,7 @@ class _MenuEditorState extends State<MenuEditor> {
     try {
       if (!widget.category) {
         values['available'] = available ? 1 : 0;
+        values['promo'] = promo ? 1 : 0;
         values['category_id'] = group;
         if (picked != null) {
           copied = await storePhoto(File(picked!),await getApplicationDocumentsDirectory());
@@ -215,7 +217,7 @@ class _MenuEditorState extends State<MenuEditor> {
         maxLines:key.startsWith('description') ? 3 : 1,
         validator:(raw) {
           final text = raw?.trim() ?? '';
-          if (text.isEmpty) return t.requiredField;
+          if (key != 'portion' && text.isEmpty) return t.requiredField;
           if (price && (!RegExp(r'^[0-9]+$').hasMatch(text) ||
               (int.tryParse(text) ?? 0)<=0)) return t.invalidPrice;
           return null;
@@ -250,6 +252,8 @@ class _MenuEditorState extends State<MenuEditor> {
             field('description_kk','${t.composition} · KK'),
             field('portion',t.portion),
             field('price',t.price),
+            SwitchListTile(title:Text(t.promo),value:promo,
+              onChanged:(value)=>setState(()=>promo=value)),
             SwitchListTile(title:Text(t.available),value:available,
               onChanged:(value)=>setState(()=>available=value)),
           ],

@@ -1,0 +1,192 @@
+{
+  "store": {
+    "nameRu": "Дёнеры на Абая",
+    "nameKk": "Абайдағы дөнерлер",
+    "currency": "KZT"
+  },
+  "categories": [
+    {
+      "id": "doner",
+      "nameRu": "Дёнеры",
+      "nameKk": "Дөнерлер",
+      "sortOrder": 0
+    },
+    {
+      "id": "snacks",
+      "nameRu": "Закуски",
+      "nameKk": "Тіскебасарлар",
+      "sortOrder": 1
+    },
+    {
+      "id": "sauces",
+      "nameRu": "Соусы и добавки",
+      "nameKk": "Тұздықтар мен қоспалар",
+      "sortOrder": 2
+    }
+  ],
+  "products": [
+    {
+      "id": "lamb_doner",
+      "categoryId": "doner",
+      "nameRu": "Дёнер с бараниной",
+      "nameKk": "Қой еті қосылған дөнер",
+      "price": 2300,
+      "descriptionRu": "Дёнер с бараниной.",
+      "descriptionKk": "Қой еті қосылған дөнер.",
+      "weightGrams": null,
+      "image": null,
+      "isAvailable": true,
+      "isPromo": false
+    },
+    {
+      "id": "chicken_doner",
+      "categoryId": "doner",
+      "nameRu": "Дёнер с курицей",
+      "nameKk": "Тауық еті қосылған дөнер",
+      "price": 1400,
+      "descriptionRu": "Дёнер с курицей.",
+      "descriptionKk": "Тауық еті қосылған дөнер.",
+      "weightGrams": null,
+      "image": null,
+      "isAvailable": true,
+      "isPromo": false
+    },
+    {
+      "id": "brand_doner",
+      "categoryId": "doner",
+      "nameRu": "Бренд Дёнер",
+      "nameKk": "Бренд дөнер",
+      "price": 1200,
+      "descriptionRu": "Бренд Дёнер.",
+      "descriptionKk": "Бренд дөнер.",
+      "weightGrams": null,
+      "image": null,
+      "isAvailable": true,
+      "isPromo": false
+    },
+    {
+      "id": "beef_doner",
+      "categoryId": "doner",
+      "nameRu": "Дёнер с говядиной",
+      "nameKk": "Сиыр еті қосылған дөнер",
+      "price": 2000,
+      "descriptionRu": "Дёнер с говядиной.",
+      "descriptionKk": "Сиыр еті қосылған дөнер.",
+      "weightGrams": null,
+      "image": null,
+      "isAvailable": true,
+      "isPromo": false
+    },
+    {
+      "id": "nugget_doner",
+      "categoryId": "doner",
+      "nameRu": "Дёнер с наггетсами",
+      "nameKk": "Наггетс қосылған дөнер",
+      "price": 1000,
+      "descriptionRu": "Дёнер с наггетсами.",
+      "descriptionKk": "Наггетс қосылған дөнер.",
+      "weightGrams": null,
+      "image": null,
+      "isAvailable": true,
+      "isPromo": true
+    },
+    {
+      "id": "kebab_doner",
+      "categoryId": "doner",
+      "nameRu": "Дёнер Кебаб в тандырной лепёшке",
+      "nameKk": "Тандыр нанындағы дөнер-кебаб",
+      "price": 1100,
+      "descriptionRu": "Дёнер-кебаб в тандырной лепёшке.",
+      "descriptionKk": "Тандыр нанындағы дөнер-кебаб.",
+      "weightGrams": null,
+      "image": null,
+      "isAvailable": true,
+      "isPromo": true
+    },
+    {
+      "id": "nuggets",
+      "categoryId": "snacks",
+      "nameRu": "Наггетсы",
+      "nameKk": "Наггетстер",
+      "price": 800,
+      "descriptionRu": "Наггетсы.",
+      "descriptionKk": "Наггетстер.",
+      "weightGrams": null,
+      "image": null,
+      "isAvailable": true,
+      "isPromo": false
+    },
+    {
+      "id": "cheese_sauce",
+      "categoryId": "sauces",
+      "nameRu": "Сырный соус",
+      "nameKk": "Ірімшік тұздығы",
+      "price": 200,
+      "descriptionRu": "Сырный соус.",
+      "descriptionKk": "Ірімшік тұздығы.",
+      "weightGrams": null,
+      "image": null,
+      "isAvailable": true,
+      "isPromo": false
+    },
+    {
+      "id": "burger_sauce",
+      "categoryId": "sauces",
+      "nameRu": "Бургерный соус",
+      "nameKk": "Бургерге арналған тұздық",
+      "price": 200,
+      "descriptionRu": "Бургерный соус.",
+      "descriptionKk": "Бургерге арналған тұздық.",
+      "weightGrams": null,
+      "image": null,
+      "isAvailable": true,
+      "isPromo": false
+    },
+    {
+      "id": "signature_sauce",
+      "categoryId": "sauces",
+      "nameRu": "Фирменный соус",
+      "nameKk": "Фирмалық тұздық",
+      "price": 200,
+      "descriptionRu": "Фирменный соус.",
+      "descriptionKk": "Фирмалық тұздық.",
+      "weightGrams": null,
+      "image": null,
+      "isAvailable": true,
+      "isPromo": false
+    },
+    {
+      "id": "jalapeno",
+      "categoryId": "sauces",
+      "nameRu": "Халапеньо",
+      "nameKk": "Халапеньо",
+      "price": 200,
+      "descriptionRu": "Халапеньо.",
+      "descriptionKk": "Халапеньо.",
+      "weightGrams": null,
+      "image": null,
+      "isAvailable": true,
+      "isPromo": false
+    }
+  ],
+  "needsVerification": [
+    {
+      "nameRu": "Картофель фри",
+      "nameKk": "Картоп фри",
+      "categoryId": "snacks",
+      "price": null,
+      "reason": "Цена закрыта бликом."
+    },
+    {
+      "nameRu": "Остальные соусы",
+      "price": null,
+      "reason": "Часть названий и цен закрыта бликом."
+    }
+  ],
+  "notes": [
+    "Казахские названия — рабочие переводы, не оригинал меню.",
+    "Наличие выставлено для демонстрации, фактическое наличие не проверено.",
+    "Вес, состав, фото, адрес и график не установлены. Не придумывать их как подтверждённые данные.",
+    "Адаптировать идентификаторы и структуру к существующим моделям Flutter; image=null отображать через локальную заглушку."
+  ]
+}

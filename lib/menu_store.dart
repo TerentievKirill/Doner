@@ -33,7 +33,7 @@ class MenuStore {
   Future<void> save(bool category, int? id, RowData data) => _admin((tx) async {
     final table = category ? 'categories' : 'products';
     final fields = ['name_ru','name_kk', if (!category) ...[
-      'description_ru','description_kk','portion',
+      'description_ru','description_kk',
     ]];
     for (final field in fields) {
       if ((data[field] as String? ?? '').trim().isEmpty) throw ArgumentError(field);

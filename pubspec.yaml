@@ -1,6 +1,6 @@
 name: shashlyk
 publish_to: none
-version: 0.6.0+6
+version: 0.6.5+7
 environment:
   sdk: ^3.9.0
 dependencies:
@@ -22,3 +22,6 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   generate: true
+  assets:
+    - assets/menu.json
+    - assets/menu/
