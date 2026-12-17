@@ -1,3 +1,4 @@
+import 'orders.dart';
 import 'package:sqflite/sqflite.dart';
 import 'database.dart';
 import 'account.dart';
@@ -146,9 +147,12 @@ class _AbayaAppState extends State<AbayaApp> {
               if (tab == 0)
                 Menu(widget.loader ?? CatalogRepository().load, shop: shop)
               else if (tab == 2 && shop != null)
-                Basket(shop!)
+                Basket(shop!, () => setState(() => tab = 1))
+              else if (tab == 1 && !staff && shop?.user != null)
+                MyOrders(OrderRepository(shop!.db),shop!.user!['id'] as int)
               else if (tab == 3) ...[
                 if (shop?.user != null) ...[
+                  if (shop!.user!['name'] != null) Text(shop!.user!['name'] as String),
                   Text(shop!.user!['phone'] as String),
                   if (staff) Text(shop!.user!['role']=='admin' ? t.admin : t.employee),
                   OutlinedButton(onPressed: shop!.logout, child: Text(t.logout)),

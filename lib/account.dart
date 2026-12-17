@@ -1,3 +1,5 @@
+import 'orders.dart';
+import 'venue.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -104,14 +106,54 @@ class _LoginState extends State<Login> {
 }
 
 class Basket extends StatefulWidget {
-  const Basket(this.shop, {super.key});
+  const Basket(this.shop, this.openOrders, {super.key});
+  final VoidCallback openOrders;
   final Shop shop;
   @override
   State<Basket> createState() => _BasketState();
 }
 
 class _BasketState extends State<Basket> {
-  bool review = false;
+  bool review = false, busy = false, missing = false;
+  final name = TextEditingController();
+  final comment = TextEditingController();
+  String? number;
+
+  @override
+  void dispose() {
+    name.dispose();
+    comment.dispose();
+    super.dispose();
+  }
+
+  Future<void> confirm() async {
+    if (busy || number != null) return;
+    if (name.text.trim().isEmpty) {
+      setState(() => missing = true);
+      return;
+    }
+    setState(() {busy = true; missing = false;});
+    final shop = widget.shop;
+    final t = AppLocalizations.of(context)!;
+    try {
+      number = await OrderRepository(shop.db).place(
+        shop.user!['id'] as int,shop.rows,name.text,comment.text);
+    } on CartChanged {
+      await shop.refresh();
+      if (!mounted) return;
+      setState(() => review = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t.changed)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(t.saveFailed)));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+    if (number != null) {
+      await shop.refresh();
+      if (mounted) Scrollable.ensureVisible(context);
+    }
+  }
+
   Future<void> checkout() async {
     final shop = widget.shop;
     if (shop.user == null) {
@@ -121,6 +163,7 @@ class _BasketState extends State<Basket> {
     }
     await shop.refresh();
     if (mounted && shop.rows.isNotEmpty && shop.rows.every((r) => r['available']==1)) {
+      if (name.text.isEmpty) name.text = shop.user!['name'] as String? ?? '';
       setState(() => review = true);
     }
   }
@@ -130,11 +173,27 @@ class _BasketState extends State<Basket> {
     final shop = widget.shop;
     final t = AppLocalizations.of(context)!;
     final lang = t.localeName;
+    if (number != null) {
+      return Column(children:[
+        const Icon(Icons.check_circle_outline,size:72,color:Venue.accent),
+        Text(t.success,style:Theme.of(context).textTheme.headlineSmall),
+        Text('№ $number',style:Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height:20),
+        FilledButton(onPressed:widget.openOrders,child:Text(t.orders)),
+      ]);
+    }
     if (shop.rows.isEmpty) return Center(child:Text(t.emptyCart));
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch, children:[
       if (review) ...[
         Text(t.checkout,style:Theme.of(context).textTheme.titleLarge),
-        Text(shop.user!['phone'] as String), Text(t.pickup), Text(t.payment),
+        TextField(controller:name,enabled:!busy,maxLength:80,
+          decoration:InputDecoration(labelText:t.customerName,errorText:missing ? t.requiredName : null)),
+        Text(shop.user!['phone'] as String),
+        TextField(controller:comment,enabled:!busy,maxLength:500,maxLines:3,
+          decoration:InputDecoration(labelText:t.comment)),
+        Text(t.pickup),
+        Text(Venue.address.isEmpty ? t.addressPending : Venue.address),
+        Text(t.payment),
       ],
       for (final row in shop.rows) Card(child:Padding(
         padding:const EdgeInsets.all(12),
@@ -159,8 +218,10 @@ class _BasketState extends State<Basket> {
       )),
       Text('${t.total}  ${money(shop.total,lang)}',style:Theme.of(context).textTheme.titleLarge),
       const SizedBox(height:16),
-      if (review)
-        OutlinedButton(onPressed:()=>setState(()=>review=false),child:Text(t.backCart))
+      if (review) ...[
+        FilledButton(onPressed:busy ? null : confirm,child:Text(t.confirm)),
+        OutlinedButton(onPressed:busy ? null : ()=>setState(()=>review=false),child:Text(t.backCart)),
+      ]
       else
         FilledButton(onPressed:shop.rows.every((r)=>r['available']==1) ? checkout : null,
           child:Text(t.nextStep)),
