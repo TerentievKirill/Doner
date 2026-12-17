@@ -1,3 +1,4 @@
+import 'shop.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -9,7 +10,8 @@ String money(int amount, String language) =>
     '${NumberFormat.decimalPattern(language).format(amount)} ₸';
 
 class Menu extends StatefulWidget {
-  const Menu(this.load, {super.key});
+  const Menu(this.load, {this.shop, super.key});
+  final Shop? shop;
   final Future<List<Section>> Function() load;
 
   @override
@@ -84,7 +86,7 @@ class _MenuState extends State<Menu> {
                 child: InkWell(
                   onTap: () => showModalBottomSheet<void>(
                     context: context, isScrollControlled: true, useSafeArea: true,
-                    showDragHandle: true, builder: (_) => Details(dish)),
+                    showDragHandle: true, builder: (_) => Details(dish, shop: widget.shop)),
                   child: Row(children: [
                     Photo(dish.photo, width: 96, height: 120),
                     Expanded(child: Padding(
@@ -95,12 +97,22 @@ class _MenuState extends State<Menu> {
                         const SizedBox(height: 8),
                         Text(money(dish.price, lang), style: const TextStyle(
                           color: Venue.accent, fontWeight: FontWeight.bold)),
+                        if (widget.shop != null)
+                          TextButton.icon(icon: const Icon(Icons.add), label: Text(t.add),
+                            onPressed: () async {
+                              await widget.shop!.change(dish.id,1);
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context)..hideCurrentSnackBar()
+                                  ..showSnackBar(SnackBar(content:Text(t.added)));
+                              }
+                            }),
                       ]),
                     )),
                   ]),
                 ),
               ),
           ],
+          const SizedBox(height: 84),
         ]);
       },
     );
@@ -125,7 +137,8 @@ class Photo extends StatelessWidget {
 }
 
 class Details extends StatefulWidget {
-  const Details(this.dish, {super.key});
+  const Details(this.dish, {this.shop, super.key});
+  final Shop? shop;
   final Dish dish;
 
   @override
@@ -134,6 +147,7 @@ class Details extends StatefulWidget {
 
 class _DetailsState extends State<Details> {
   int count = 1;
+  bool busy = false;
 
   @override
   Widget build(BuildContext context) {
@@ -159,6 +173,14 @@ class _DetailsState extends State<Details> {
             onPressed: () => setState(() => count++)),
           Text(money(count * dish.price, lang), style: Theme.of(context).textTheme.titleLarge),
         ]),
+        if (widget.shop != null)
+          FilledButton(onPressed: busy ? null : () async {
+            setState(() => busy = true);
+            await widget.shop!.change(dish.id,count);
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t.added)));
+            Navigator.pop(context);
+          }, child: Text(t.add)),
       ]),
     ));
   }

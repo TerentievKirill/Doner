@@ -1,3 +1,7 @@
+import 'package:sqflite/sqflite.dart';
+import 'database.dart';
+import 'account.dart';
+import 'shop.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -8,12 +12,15 @@ import 'menu.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(AbayaApp(await SharedPreferences.getInstance()));
+  final shop = Shop(await openStore(databaseFactory));
+  await shop.refresh();
+  runApp(AbayaApp(await SharedPreferences.getInstance(), shop: shop));
 }
 
 class AbayaApp extends StatefulWidget {
-  const AbayaApp(this.preferences, {this.loader, super.key});
+  const AbayaApp(this.preferences, {this.shop, this.loader, super.key});
   final Future<List<Section>> Function()? loader;
+  final Shop? shop;
   final SharedPreferences preferences;
 
   @override
@@ -23,6 +30,25 @@ class AbayaApp extends StatefulWidget {
 class _AbayaAppState extends State<AbayaApp> {
   late String? language = widget.preferences.getString('language');
   int tab = 0;
+  Shop? get shop => widget.shop;
+  @override
+  void initState() {
+    super.initState();
+    shop?.addListener(updateShop);
+  }
+
+  void updateShop() {
+    setState(() {
+      if (shop!.staff) tab = 1;
+    });
+  }
+
+  @override
+  void dispose() {
+    shop?.removeListener(updateShop);
+    super.dispose();
+  }
+
 
   void selectLanguage(String code) {
     setState(() => language = code);
@@ -47,6 +73,9 @@ class _AbayaAppState extends State<AbayaApp> {
     ),
     home: Builder(builder: (context) {
       final t = AppLocalizations.of(context)!;
+      final staff = shop?.staff ?? false;
+      final tabs = staff ? [1,3] : [0,1,2,3];
+      if (staff && tab != 3) tab = 1;
       final titles = [t.menu, t.orders, t.cart, t.profile];
       const icons = [
         Icons.restaurant_menu_rounded,
@@ -55,11 +84,17 @@ class _AbayaAppState extends State<AbayaApp> {
         Icons.person_outline_rounded,
       ];
       return Scaffold(
+        floatingActionButton: tab == 0 && shop != null && shop!.rows.isNotEmpty
+          ? FloatingActionButton.extended(
+              onPressed: () => setState(() => tab = 2),
+              icon: const Icon(Icons.shopping_bag_outlined),
+              label: Text('${t.cart} · ${money(shop!.total,t.localeName)}'))
+          : null,
         bottomNavigationBar: NavigationBar(
-          selectedIndex: tab,
-          onDestinationSelected: (index) => setState(() => tab = index),
+          selectedIndex: tabs.indexOf(tab),
+          onDestinationSelected: (index) => setState(() => tab = tabs[index]),
           destinations: [
-            for (int i = 0; i < titles.length; i++)
+            for (final i in tabs)
               NavigationDestination(icon: Icon(icons[i]), label: titles[i]),
           ],
         ),
@@ -105,12 +140,22 @@ class _AbayaAppState extends State<AbayaApp> {
                 ),
                 const SizedBox(height: 28),
               ],
-              Text(titles[tab], style: const TextStyle(
+              Text(staff && tab==1 ? (shop!.user!['role']=='admin' ? t.admin : t.employee) : titles[tab], style: const TextStyle(
                 fontSize: 26, fontWeight: FontWeight.w800)),
               const SizedBox(height: 18),
               if (tab == 0)
-                Menu(widget.loader ?? CatalogRepository().load)
+                Menu(widget.loader ?? CatalogRepository().load, shop: shop)
+              else if (tab == 2 && shop != null)
+                Basket(shop!)
               else if (tab == 3) ...[
+                if (shop?.user != null) ...[
+                  Text(shop!.user!['phone'] as String),
+                  if (staff) Text(shop!.user!['role']=='admin' ? t.admin : t.employee),
+                  OutlinedButton(onPressed: shop!.logout, child: Text(t.logout)),
+                ] else if (shop != null)
+                  FilledButton(onPressed: () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => Login(shop!))), child: Text(t.login)),
+                const SizedBox(height: 16),
                 Text(t.language),
                 const SizedBox(height: 8),
                 SegmentedButton<String>(

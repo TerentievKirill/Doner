@@ -4,7 +4,8 @@ import 'package:sqflite/sqflite.dart';
 Future<Database> openStore(DatabaseFactory factory, {String? file}) async {
   final location = file ?? path.join(await factory.getDatabasesPath(), 'abaya.db');
   return factory.openDatabase(location, options: OpenDatabaseOptions(
-    version: 1,
+    version: 2,
+    onUpgrade: (db, old, next) => db.execute(sessionTable),
     onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
     onCreate: (db, version) async {
       for (final statement in schema) {
@@ -14,7 +15,9 @@ Future<Database> openStore(DatabaseFactory factory, {String? file}) async {
   ));
 }
 
+const sessionTable = "CREATE TABLE session(id INTEGER PRIMARY KEY CHECK(id=1), user_id INTEGER NOT NULL REFERENCES users(id))";
 const schema = [
+  sessionTable,
   '''CREATE TABLE users(
     id INTEGER PRIMARY KEY, phone TEXT UNIQUE NOT NULL, name TEXT,
     role TEXT NOT NULL CHECK(role IN ('customer','employee','admin')))''',
