@@ -1,6 +1,6 @@
 name: shashlyk
 publish_to: none
-version: 0.1.0+1
+version: 0.2.0+2
 environment:
   sdk: ^3.9.0
 dependencies:
@@ -9,8 +9,12 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   intl: ^0.20.2
+  sqflite: 2.4.2
+  path: ^1.9.1
   shared_preferences: 2.5.3
 dev_dependencies:
+  sqflite_common_ffi: 2.3.6
+  sqlite3: ^2.9.0
   flutter_test:
     sdk: flutter
 flutter:

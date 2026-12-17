@@ -11,7 +11,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(AbayaApp(prefs));
+    await tester.pumpWidget(AbayaApp(prefs, loader: () async => []));
     await tester.pumpAndSettle();
     expect(find.text('Меню скоро появится'), findsOneWidget);
     await tester.tap(find.text('Корзина'));
@@ -23,7 +23,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(prefs.getString('language'), 'kk');
     await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(AbayaApp(prefs));
+    await tester.pumpWidget(AbayaApp(prefs, loader: () async => []));
     await tester.pumpAndSettle();
     expect(find.text('Мәзір жақында шығады'), findsOneWidget);
     await tester.tap(find.text('Тапсырыстар'));

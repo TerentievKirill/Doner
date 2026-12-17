@@ -3,6 +3,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'l10n/app_localizations.dart';
 import 'venue.dart';
+import 'catalog.dart';
+import 'menu.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -10,7 +12,8 @@ Future<void> main() async {
 }
 
 class AbayaApp extends StatefulWidget {
-  const AbayaApp(this.preferences, {super.key});
+  const AbayaApp(this.preferences, {this.loader, super.key});
+  final Future<List<Section>> Function()? loader;
   final SharedPreferences preferences;
 
   @override
@@ -105,7 +108,9 @@ class _AbayaAppState extends State<AbayaApp> {
               Text(titles[tab], style: const TextStyle(
                 fontSize: 26, fontWeight: FontWeight.w800)),
               const SizedBox(height: 18),
-              if (tab == 3) ...[
+              if (tab == 0)
+                Menu(widget.loader ?? CatalogRepository().load)
+              else if (tab == 3) ...[
                 Text(t.language),
                 const SizedBox(height: 8),
                 SegmentedButton<String>(
@@ -132,10 +137,6 @@ class _AbayaAppState extends State<AbayaApp> {
                       Text([t.emptyMenu, t.emptyOrders, t.emptyCart][tab],
                         textAlign: TextAlign.center,
                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-                      if (tab == 0) ...[
-                        const SizedBox(height: 8),
-                        Text(t.emptyHint, textAlign: TextAlign.center),
-                      ],
                     ]),
                   ),
                 ),
