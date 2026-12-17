@@ -1,0 +1,7 @@
+.dart_tool/
+build/
+.flutter-plugins*
+.idea/
+*.iml
+lib/l10n/app_localizations*.dart
+.DS_Store

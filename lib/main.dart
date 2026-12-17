@@ -1,0 +1,148 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'l10n/app_localizations.dart';
+import 'venue.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(AbayaApp(await SharedPreferences.getInstance()));
+}
+
+class AbayaApp extends StatefulWidget {
+  const AbayaApp(this.preferences, {super.key});
+  final SharedPreferences preferences;
+
+  @override
+  State<AbayaApp> createState() => _AbayaAppState();
+}
+
+class _AbayaAppState extends State<AbayaApp> {
+  late String? language = widget.preferences.getString('language');
+  int tab = 0;
+
+  void selectLanguage(String code) {
+    setState(() => language = code);
+    widget.preferences.setString('language', code);
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: Venue.name,
+    debugShowCheckedModeBanner: false,
+    locale: language == null ? null : Locale(language!),
+    supportedLocales: const [Locale('ru'), Locale('kk')],
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    theme: ThemeData(
+      useMaterial3: true,
+      scaffoldBackgroundColor: const Color(0xfffffaf4),
+      colorScheme: ColorScheme.fromSeed(seedColor: Venue.accent),
+      navigationBarTheme: const NavigationBarThemeData(
+        backgroundColor: Colors.white,
+        indicatorColor: Color(0xffffddc6),
+      ),
+    ),
+    home: Builder(builder: (context) {
+      final t = AppLocalizations.of(context)!;
+      final titles = [t.menu, t.orders, t.cart, t.profile];
+      const icons = [
+        Icons.restaurant_menu_rounded,
+        Icons.receipt_long_outlined,
+        Icons.shopping_bag_outlined,
+        Icons.person_outline_rounded,
+      ];
+      return Scaffold(
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: tab,
+          onDestinationSelected: (index) => setState(() => tab = index),
+          destinations: [
+            for (int i = 0; i < titles.length; i++)
+              NavigationDestination(icon: Icon(icons[i]), label: titles[i]),
+          ],
+        ),
+        body: SafeArea(
+          child: ListView(
+            key: ValueKey(tab),
+            padding: const EdgeInsets.all(20),
+            children: [
+              Row(children: [
+                const CircleAvatar(
+                  backgroundColor: Venue.accent,
+                  child: Icon(Venue.logo, color: Colors.white, size: 30),
+                ),
+                const SizedBox(width: 10),
+                const Expanded(child: Text(Venue.name,
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 21))),
+                TextButton(
+                  onPressed: () => selectLanguage(t.localeName == 'ru' ? 'kk' : 'ru'),
+                  child: Text(t.localeName == 'ru' ? 'ҚАЗ' : 'РУС'),
+                ),
+              ]),
+              const SizedBox(height: 24),
+              if (tab == 0) ...[
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(26),
+                    gradient: const LinearGradient(
+                      colors: [Color(0xff421b18), Color(0xffae3110)],
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(22),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Icon(Icons.outdoor_grill_rounded,
+                        size: 58, color: Color(0xffffb572)),
+                      const SizedBox(height: 18),
+                      Text(t.headline, style: const TextStyle(
+                        color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900)),
+                      Text(t.pickup, style: const TextStyle(
+                        color: Color(0xffffdbc1), fontSize: 17)),
+                    ]),
+                  ),
+                ),
+                const SizedBox(height: 28),
+              ],
+              Text(titles[tab], style: const TextStyle(
+                fontSize: 26, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 18),
+              if (tab == 3) ...[
+                Text(t.language),
+                const SizedBox(height: 8),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'ru', label: Text('Русский')),
+                    ButtonSegment(value: 'kk', label: Text('Қазақша')),
+                  ],
+                  selected: {t.localeName},
+                  onSelectionChanged: (values) => selectLanguage(values.single),
+                ),
+                ListTile(leading: const Icon(Icons.storefront),
+                  title: Text(t.pickup), subtitle: Text(t.payment)),
+                for (final line in [Venue.address, Venue.hours, Venue.phone])
+                  if (line.isNotEmpty) Text(line),
+              ] else
+                Card(
+                  color: Colors.white,
+                  elevation: 0,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 16),
+                    child: Column(children: [
+                      Icon(icons[tab], size: 44, color: Venue.accent),
+                      const SizedBox(height: 14),
+                      Text([t.emptyMenu, t.emptyOrders, t.emptyCart][tab],
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                      if (tab == 0) ...[
+                        const SizedBox(height: 8),
+                        Text(t.emptyHint, textAlign: TextAlign.center),
+                      ],
+                    ]),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    }),
+  );
+}
