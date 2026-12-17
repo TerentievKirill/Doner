@@ -121,7 +121,7 @@ class _OrderListState extends State<OrderList> {
     return rows;
   }
 
-  void reload() => setState(() => data = load());
+  void reload() => setState(() { data = load(); });
 
   Future<void> change(RowData row, String target) async {
     if (busy) return;

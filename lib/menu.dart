@@ -31,7 +31,7 @@ class _MenuState extends State<Menu> {
         if (snapshot.hasError) {
           return Column(children: [
             Text(t.loadFailed),
-            TextButton(onPressed: () => setState(() => data = widget.load()),
+            TextButton(onPressed: () => setState(() { data = widget.load(); }),
               child: Text(t.retry)),
           ]);
         }

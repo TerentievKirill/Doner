@@ -20,7 +20,7 @@ class _AdminMenuState extends State<AdminMenu> {
   int? filter;
   bool categories = false;
 
-  void reload() => setState(() => data = widget.store.load());
+  void reload() => setState(() { data = widget.store.load(); });
 
   Future<void> change(Future<void> Function() action) async {
     final t = AppLocalizations.of(context)!;
