@@ -80,6 +80,7 @@ class Shop extends ChangeNotifier {
   final Database db;
   Shop(this.db);
   RowData? user;
+  final announcedOrders = <int>{};
   List<RowData> rows = [];
   bool get staff => user != null && user!['role'] != 'customer';
   String get owner => user == null ? 'guest' : "user:${user!['id']}";
@@ -100,6 +101,7 @@ class Shop extends ChangeNotifier {
 
   Future<void> logout() async {
     await db.delete('session');
+    announcedOrders.clear();
     await refresh();
   }
 

@@ -80,4 +80,42 @@ void main() {
     await shop.login('7000000003',Venue.code);
     expect((await orders.history(id)).single['status'],'ready');
   });
+
+  test('Customer, employee and admin share a single order', () async {
+    final number = await place();
+    final key = (await orders.history(id)).single['id'] as int;
+    expect(await orders.queue(),isEmpty);
+    expect(await orders.transition(key,'new','accepted'),isFalse);
+    await shop.logout();
+    await shop.login(Venue.employee,Venue.code);
+    final order = (await orders.queue()).single;
+    expect(order['number'],number);
+    expect(order['phone'],'+77000000003');
+    expect(order['items'],hasLength(2));
+    expect(await orders.transition(key,'new','ready'),isFalse);
+    expect(await orders.transition(key,'new','accepted'),isTrue);
+    expect(await orders.transition(key,'new','cancelled'),isFalse);
+    expect(await orders.transition(key,'accepted','ready'),isTrue);
+    await shop.logout();
+    await shop.login('7000000003',Venue.code);
+    expect((await orders.history(id)).single['status'],'ready');
+    await shop.logout();
+    await shop.login(Venue.admin,Venue.code);
+    expect((await orders.queue()).single['status'],'ready');
+    expect(await orders.transition(key,'ready','completed'),isTrue);
+    expect(await orders.transition(key,'completed','cancelled'),isFalse);
+    await shop.logout();
+    await shop.login('7000000003',Venue.code);
+    expect((await orders.history(id)).single['status'],'completed');
+  });
+
+  test('Cancellation is final', () async {
+    await place();
+    await shop.logout();
+    await shop.login(Venue.employee,Venue.code);
+    final key = (await orders.queue()).single['id'] as int;
+    expect(await orders.transition(key,'new','cancelled'),isTrue);
+    expect(await orders.transition(key,'cancelled','accepted'),isFalse);
+    expect((await orders.queue()).single['status'],'cancelled');
+  });
 }
