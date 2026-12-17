@@ -4,6 +4,8 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Выбор фотографии блюда для меню</string>
 	<key>CFBundleDisplayName</key>
 	<string>Шашлык на Абая</string>
 	<key>CFBundleExecutable</key>

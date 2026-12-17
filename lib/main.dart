@@ -1,3 +1,5 @@
+import 'menu_store.dart';
+import 'admin.dart';
 import 'orders.dart';
 import 'package:sqflite/sqflite.dart';
 import 'database.dart';
@@ -75,9 +77,10 @@ class _AbayaAppState extends State<AbayaApp> {
     home: Builder(builder: (context) {
       final t = AppLocalizations.of(context)!;
       final staff = shop?.staff ?? false;
-      final tabs = staff ? [1,3] : [0,1,2,3];
-      if (staff && tab != 3) tab = 1;
-      final titles = [t.menu, t.orders, t.cart, t.profile];
+      final admin = shop?.user?['role'] == 'admin';
+      final tabs = admin ? [0,1,3] : staff ? [1,3] : [0,1,2,3];
+      if (!tabs.contains(tab)) tab = 1;
+      final titles = [admin ? t.products : t.menu, t.orders, t.cart, t.profile];
       const icons = [
         Icons.restaurant_menu_rounded,
         Icons.receipt_long_outlined,
@@ -118,7 +121,7 @@ class _AbayaAppState extends State<AbayaApp> {
                 ),
               ]),
               const SizedBox(height: 24),
-              if (tab == 0) ...[
+              if (tab == 0 && !admin) ...[
                 DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(26),
@@ -144,7 +147,9 @@ class _AbayaAppState extends State<AbayaApp> {
               Text(staff && tab==1 ? (shop!.user!['role']=='admin' ? t.admin : t.employee) : titles[tab], style: const TextStyle(
                 fontSize: 26, fontWeight: FontWeight.w800)),
               const SizedBox(height: 18),
-              if (tab == 0)
+              if (tab == 0 && admin)
+                AdminMenu(MenuStore(shop!.db))
+              else if (tab == 0)
                 Menu(widget.loader ?? CatalogRepository().load, shop: shop)
               else if (tab == 2 && shop != null)
                 Basket(shop!, () => setState(() => tab = 1))
