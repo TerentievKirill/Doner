@@ -80,15 +80,19 @@ public final class AuthActivity extends Activity {
             JSONObject session = store.read();
             if (session == null) throw new java.io.IOException("Сначала войдите");
             String access = session.getString("access_token");
+            String refresh = session.getString("refresh_token");
+            boolean renewed = false;
             if (session.optLong("expires_at") <= System.currentTimeMillis() + 60000L) {
                 JSONObject tokens = CloudAuth.renew(session.getString("refresh_token"));
                 store.save(tokens, session.getString("email"));
                 access = tokens.getString("access_token");
+                refresh = tokens.getString("refresh_token");
+                renewed = true;
             }
             try { CloudAuth.verify(access); }
             catch (CloudAuth.ApiException e) {
-                if (e.status != 401) throw e;
-                JSONObject tokens = CloudAuth.renew(session.getString("refresh_token"));
+                if (e.status != 401 || renewed) throw e;
+                JSONObject tokens = CloudAuth.renew(refresh);
                 store.save(tokens, session.getString("email"));
                 CloudAuth.verify(tokens.getString("access_token"));
             }
@@ -132,7 +136,7 @@ public final class AuthActivity extends Activity {
             catch (CloudAuth.ApiException e) { show(e.getMessage()); }
             catch (java.io.IOException e) {
                 // Never show URLs, response bodies, or credential-bearing errors.
-                show("Запрос не выполнен: " + (e.getClass() == java.io.IOException.class ? e.getMessage() : e.getClass().getSimpleName()));
+                show("Запрос не выполнен: " + (e.getClass() == java.io.IOException.class && e.getMessage() != null && e.getMessage().matches("^[А-Яа-яЁё].*") ? e.getMessage() : e.getClass().getSimpleName()));
             }
             catch (Exception e) { show("Ошибка: " + e.getClass().getSimpleName()); }
             finally { runOnUiThread(() -> { if (!isDestroyed()) { busy = false; updateButtons(); } }); }
