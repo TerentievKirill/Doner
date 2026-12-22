@@ -50,8 +50,9 @@ public final class MainActivity extends Activity {
         title.setTextSize(28);
         content.addView(title);
         TextView subtitle = new TextView(this);
-        subtitle.setText("Прототип 0.1 · Download и фоновые задания. Пока без отправки в облако.");
+        subtitle.setText("Прототип 0.2 · Вход в облако, Download и фоновые задания. Пока без отправки книг.");
         content.addView(subtitle);
+        button(content, "Аккаунт PocketBook Cloud", v -> startActivity(new Intent(this, AuthActivity.class)));
         storage = new TextView(this);
         content.addView(storage);
         permission = button(content, "Разрешить доступ к файлам", v -> {
