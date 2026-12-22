@@ -33,7 +33,7 @@ final class CloudAuth {
         @Override public String toString() { return name + (shop.isEmpty() ? "" : " (" + shop + ")"); }
     }
 
-    private static String enc(String s) { return URLEncoder.encode(s, StandardCharsets.UTF_8); }
+    private static String enc(String s) throws java.io.UnsupportedEncodingException { return URLEncoder.encode(s, "UTF-8"); }
 
     private static JSONObject request(String method, String path, JSONObject body, String token) throws Exception {
         HttpsURLConnection c = (HttpsURLConnection) new URL(BASE + path).openConnection();
@@ -66,7 +66,7 @@ final class CloudAuth {
             JSONObject json;
             try { json = new JSONObject(new String(buffer.toByteArray(), StandardCharsets.UTF_8)); }
             catch (Exception e) { json = new JSONObject(); }
-            String stage = path.split("[?/]", 2)[0];
+            String stage = path.split("\\?", 2)[0];
             if (status < 200 || status >= 300 || json.optInt("error_code", 0) != 0)
                 throw new ApiException(status, json.optInt("error_code", -1), stage);
             return json;
@@ -111,6 +111,7 @@ final class CloudAuth {
     }
 
     static void verify(String access) throws Exception {
-        request("GET", "user", null, access);
+        JSONObject user = request("GET", "user", null, access);
+        if (user.length() == 0) throw new IOException("API не вернул профиль пользователя");
     }
 }
