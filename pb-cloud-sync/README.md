@@ -1,4 +1,4 @@
-# PB Cloud Sync — 0.1
+# PB Cloud Sync — 0.2
 
 Independent native Android application (Java 17, Android 11+). The Doner Flutter app is untouched.
 
@@ -9,7 +9,7 @@ Independent native Android application (Java 17, Android 11+). The Doner Flutter
 - Manual scan and opt-in persistent JobScheduler job with a 15-minute minimum interval.
 - System battery-optimization settings shortcut, with status on screen.
 - Last scan, count, up to 100 filenames and errors shown in the app.
-- No network permission, account or credentials yet.
+- Version 0.2 adds opt-in HTTPS cloud login, provider selection, Android Keystore AES-GCM token storage, explicit connection check, token renewal, and local session removal. No passwords are persisted.
 
 Android may defer scheduled jobs in Doze, under OEM restrictions or after force-stop. The user can choose unrestricted battery use in system settings where available. No always-running service or exact alarm is required.
 
@@ -21,11 +21,11 @@ JDK 17, Gradle 8.11.1, Android SDK platform 36. From this directory:
 
 APK: app/build/outputs/apk/debug/app-debug.apk
 
-## Next pass: PocketBook Cloud
+## PocketBook Cloud integration status
 
 API reference: https://cloud.pocketbook.com/index.html?ui=scalar
 
-Validate actual request/response schemas and provider-specific login on a test account before implementing:
+The v2 endpoint names are confirmed, but request/response schemas could not be extracted from the current documentation. The initial client uses an experimental JSON adaptation of the legacy provider login contract, not a verified implementation. It intentionally sends no borrowed OAuth client secret, does not follow redirects, and does not support 2FA yet. Test provider discovery, login and renewal against a real account; use HTTP/PB error codes for diagnostics. Endpoints to validate:
 - POST /api/v2.0/auth/initiate-login
 - POST /api/v2.0/auth/login/{provider}
 - POST /api/v2.0/auth/renew-token
@@ -33,7 +33,7 @@ Validate actual request/response schemas and provider-specific login on a test a
 - PUT /api/v2.0/files/{path}
 - GET /api/v2.0/files/status/{path}
 
-Use Android Keystore-backed encrypted token storage, no password or token in logs. Confirm the selected source folder and file types before enabling uploads. Keep per-account SHA-256 upload history; reconcile with cloud status; handle incomplete downloads, filename collisions, 401, 429, quota and retryable failures. Never delete local/cloud files. Add network constraint to scheduled upload job and bounded batches, with explicit user opt-in. No credentials or account data in the repository.
+Android Keystore-backed encrypted token storage is implemented; do not log passwords or tokens. Before adding uploads, Confirm the selected source folder and file types before enabling uploads. Keep per-account SHA-256 upload history; reconcile with cloud status; handle incomplete downloads, filename collisions, 401, 429, quota and retryable failures. Never delete local/cloud files. Add network constraint to scheduled upload job and bounded batches, with explicit user opt-in. No credentials or account data in the repository.
 
 ## Smoke checks
 
