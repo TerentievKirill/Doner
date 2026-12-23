@@ -23,7 +23,7 @@ import java.util.Date;
 public final class MainActivity extends Activity {
     private TextView storage, battery, result;
     private Button permission, scan;
-    private Switch automatic;
+    private Switch automatic,wifi;
     private boolean refreshing;
     private SharedPreferences prefs;
     private final SharedPreferences.OnSharedPreferenceChangeListener listener =
@@ -32,6 +32,7 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = ScanJob.prefs(this);
+        if(!prefs.getBoolean("upload_v3_optin",false)){prefs.edit().putBoolean("automatic",false).putBoolean("upload_v3_optin",true).commit();ScanJob.cancel(this);}
         ScrollView scroll = new ScrollView(this);
         scroll.setClipToPadding(false);
         LinearLayout content = new LinearLayout(this);
@@ -50,7 +51,7 @@ public final class MainActivity extends Activity {
         title.setTextSize(28);
         content.addView(title);
         TextView subtitle = new TextView(this);
-        subtitle.setText("Прототип 0.2 · Вход в облако, Download и фоновые задания. Пока без отправки книг.");
+        subtitle.setText("Версия 0.3 · Книги из Download в PocketBook Cloud. Исходные файлы не удаляются.");
         content.addView(subtitle);
         button(content, "Аккаунт PocketBook Cloud", v -> startActivity(new Intent(this, AuthActivity.class)));
         storage = new TextView(this);
@@ -72,10 +73,13 @@ public final class MainActivity extends Activity {
             }
         });
         automatic = new Switch(this);
-        automatic.setText("Сканировать в фоне (примерно каждые 15 минут)");
+        automatic.setText("Автозагрузка книг (примерно каждые 15 минут)");
         automatic.setOnCheckedChangeListener((view, enabled) -> {
             if (refreshing) return;
+            if (enabled && !hasAccount()) { Toast.makeText(this,"Войдите в PocketBook Cloud",Toast.LENGTH_SHORT).show();refresh();return; }
+            prefs.edit().putBoolean("automatic",enabled).apply();
             if (enabled && !ScanJob.schedule(this)) {
+                prefs.edit().putBoolean("automatic",false).apply();
                 Toast.makeText(this, "Не удалось запланировать задачу", Toast.LENGTH_SHORT).show();
                 refresh();
                 return;
@@ -84,6 +88,14 @@ public final class MainActivity extends Activity {
             prefs.edit().putBoolean("automatic", enabled).apply();
         });
         content.addView(automatic);
+        wifi=new Switch(this);wifi.setText("Только Wi-Fi / безлимитная сеть");
+        wifi.setOnCheckedChangeListener((v,on)->{if(refreshing)return;prefs.edit().putBoolean("wifi_only",on).apply();if(prefs.getBoolean("automatic",false)){ScanJob.cancel(this);ScanJob.schedule(this);}});content.addView(wifi);
+        button(content,"Синхронизировать сейчас",v->{
+            if(!hasAccount()){Toast.makeText(this,"Сначала войдите в облако",Toast.LENGTH_SHORT).show();return;}
+            new android.app.AlertDialog.Builder(this).setTitle("Отправить книги?")
+                .setMessage("Новые книжные файлы из Download, включая подпапки, будут отправлены в ваш PocketBook Cloud. Исходники останутся на телефоне.")
+                .setPositiveButton("Отправить",(d,n)->Toast.makeText(this,ScanJob.syncNow(this)?"Синхронизация запланирована":"Не удалось запланировать",Toast.LENGTH_SHORT).show()).setNegativeButton("Отмена",null).show();
+        });
         scan = button(content, "Проверить папку сейчас", v -> {
             if (ScanJob.scanNow(this)) Toast.makeText(this, "Сканирование запущено", Toast.LENGTH_SHORT).show();
             else Toast.makeText(this, "Не удалось запустить сканирование", Toast.LENGTH_SHORT).show();
@@ -113,17 +125,19 @@ public final class MainActivity extends Activity {
         super.onPause();
     }
 
+    private boolean hasAccount(){try{org.json.JSONObject t=new TokenStore(this).read();return t!=null&&!t.optString("account").isEmpty();}catch(Exception e){return false;}}
     private void refresh() {
         boolean allowed = Environment.isExternalStorageManager();
         boolean unrestricted = getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName());
         storage.setText("Доступ к Download: " + (allowed ? "разрешён" : "не разрешён"));
         battery.setText("Исключение из Doze: " + (unrestricted ? "да" : "нет (необязательно)"));
         permission.setEnabled(!allowed);
-        automatic.setEnabled(allowed);
+        automatic.setEnabled(allowed&&hasAccount());
         scan.setEnabled(allowed);
         refreshing = true;
         automatic.setChecked(prefs.getBoolean("automatic", false) && allowed
-                && getSystemService(JobScheduler.class).getPendingJob(ScanJob.PERIODIC) != null);
+);
+        wifi.setChecked(prefs.getBoolean("wifi_only",true));
         refreshing = false;
         long last = prefs.getLong("last_scan", 0);
         StringBuilder s = new StringBuilder();
@@ -137,6 +151,7 @@ public final class MainActivity extends Activity {
                 if (prefs.getInt("count",0) > sample.length()) s.append("…");
             } catch (Exception ignored) {}
         } else s.append("Сканирование ещё не выполнялось.");
+        if(prefs.getLong("last_sync",0)>0)s.append("\nСинхронизация: ").append(DateFormat.getDateTimeInstance().format(new Date(prefs.getLong("last_sync",0)))).append("\nПередано: ").append(prefs.getInt("uploaded",0)).append(" · уже в облаке/истории: ").append(prefs.getInt("skipped",0)).append(" · обработка: ").append(prefs.getInt("pending",0)).append(" · осталось: ").append(prefs.getInt("remaining",0)).append(" · ошибок: ").append(prefs.getInt("failed",0)).append("\n").append(prefs.getString("sync_problem",""));
         String error = prefs.getString("error", "");
         if (!error.isEmpty()) s.append("\nОшибка: ").append(error);
         result.setText(s);

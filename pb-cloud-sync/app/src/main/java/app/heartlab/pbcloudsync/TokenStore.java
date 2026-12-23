@@ -28,11 +28,14 @@ final class TokenStore {
                 .setKeySize(256).build());
         return generator.generateKey();
     }
-    synchronized void save(JSONObject tokens, String email) throws Exception {
+    void save(JSONObject tokens, String email, String account) throws Exception { synchronized(TokenStore.class){
+        savePayload(tokens,email,account,java.util.UUID.randomUUID().toString());
+    }}
+    private void savePayload(JSONObject tokens,String email,String account,String sessionId) throws Exception {
         JSONObject payload = new JSONObject()
                 .put("access_token", tokens.getString("access_token"))
                 .put("refresh_token", tokens.getString("refresh_token"))
-                .put("email", email)
+                .put("email", email).put("account",account).put("session_id",sessionId)
                 .put("expires_at", System.currentTimeMillis() + 1000L * Math.max(0, tokens.optLong("expires_in", 0)));
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.ENCRYPT_MODE, key());
@@ -41,7 +44,7 @@ final class TokenStore {
                 .putString("payload", Base64.encodeToString(encrypted, Base64.NO_WRAP)).commit())
             throw new java.io.IOException("Не удалось сохранить сессию");
     }
-    synchronized JSONObject read() throws Exception {
+    JSONObject read() throws Exception { synchronized(TokenStore.class){
         String payload = prefs.getString("payload", null);
         if (payload == null) return null;
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
@@ -49,5 +52,11 @@ final class TokenStore {
                 Base64.decode(prefs.getString("iv", ""), Base64.NO_WRAP)));
         return new JSONObject(new String(cipher.doFinal(Base64.decode(payload, Base64.NO_WRAP)), StandardCharsets.UTF_8));
     }
-    synchronized void clear() { prefs.edit().clear().apply(); }
+    }
+    boolean current(String id) throws Exception { synchronized(TokenStore.class){ JSONObject s=read();return s!=null&&id.equals(s.optString("session_id")); }}
+    JSONObject replace(JSONObject tokens,JSONObject previous) throws Exception { synchronized(TokenStore.class){
+        if(!current(previous.getString("session_id"))) throw new java.io.IOException("Аккаунт изменился");
+        savePayload(tokens,previous.getString("email"),previous.getString("account"),previous.getString("session_id"));return read();
+    }}
+    void clear() { synchronized(TokenStore.class){prefs.edit().clear().commit();} }
 }

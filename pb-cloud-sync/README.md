@@ -1,44 +1,20 @@
-# PB Cloud Sync — 0.2
+# PB Cloud Sync 0.3
 
-Independent native Android application (Java 17, Android 11+). The Doner Flutter app is untouched.
+Native Android 11+ Java 17 utility; Doner Flutter sources are untouched.
 
-## First pass: filesystem and background validation
+## What it does
+- Explicit all-files permission; recursively scans shared Download for ebook formats only; never deletes or modifies books.
+- PocketBook shop selection (public API listing/search), login by shop, and optional registered app credentials for account-provider lookup/2FA. No borrowed client secrets. Passwords and client keys are not persisted; OAuth tokens are encrypted in Android Keystore.
+- Manual local scan, explicit manual upload, opt-in background uploads (JobScheduler, ~15 min minimum, subject to OS deferral), default unmetered network constraint with switch.
+- Computes SHA-256 for per-account local upload history and full-file MD5 for documented cloud identifiers, loads current cloud library, checks status, never requests overwrite, uses separate names for collisions. Skips unstable/recent files; batches at most ten new transfers per job.
+- Binary upload, 5 MiB chunks for larger files, verifies returned hash and offsets, handles 401 refresh once and distinguishes pending remote processing, duplicate, quota and API errors. No credentials or personal data are logged. Does not delete cloud items. Local history prevents automatic re-upload of books intentionally deleted remotely if they were previously confirmed.
+- Displays scan and last synchronization counters.
 
-- Explicit Android all-files permission; scans only shared Download recursively.
-- Local inventory of ebook candidates (including FB2.ZIP), no modification or upload of files.
-- Manual scan and opt-in persistent JobScheduler job with a 15-minute minimum interval.
-- System battery-optimization settings shortcut, with status on screen.
-- Last scan, count, up to 100 filenames and errors shown in the app.
-- Version 0.2 adds opt-in HTTPS cloud login, provider selection, Android Keystore AES-GCM token storage, explicit connection check, token renewal, and local session removal. No passwords are persisted.
+## API
+Official schema https://cloud.pocketbook.com/index.html?ui=scalar (OpenAPI 2.1.0, embedded swagger-data), inspected December 23, 2026. Public shops list and empty login request were checked without account data. Live account login and upload still need a device smoke test. API client keys are not required for the documented login-by-shop route; if the account's provider requires 2FA or direct provider lookup, supply your own registered client ID and secret. No 2FA bypass.
 
-Android may defer scheduled jobs in Doze, under OEM restrictions or after force-stop. The user can choose unrestricted battery use in system settings where available. No always-running service or exact alarm is required.
+## Build/test
+JDK 17, Gradle 8.11.1, Android SDK platform 36; `gradle :app:testDebugUnitTest :app:assembleDebug`.
+APK: `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Build
-
-JDK 17, Gradle 8.11.1, Android SDK platform 36. From this directory:
-
-    gradle :app:assembleDebug
-
-APK: app/build/outputs/apk/debug/app-debug.apk
-
-## PocketBook Cloud integration status
-
-API reference: https://cloud.pocketbook.com/index.html?ui=scalar
-
-The v2 endpoint names are confirmed, but request/response schemas could not be extracted from the current documentation. The initial client uses an experimental JSON adaptation of the legacy provider login contract, not a verified implementation. It intentionally sends no borrowed OAuth client secret, does not follow redirects, and does not support 2FA yet. Test provider discovery, login and renewal against a real account; use HTTP/PB error codes for diagnostics. Endpoints to validate:
-- POST /api/v2.0/auth/initiate-login
-- POST /api/v2.0/auth/login/{provider}
-- POST /api/v2.0/auth/renew-token
-- GET /api/v2.0/books
-- PUT /api/v2.0/files/{path}
-- GET /api/v2.0/files/status/{path}
-
-Android Keystore-backed encrypted token storage is implemented; do not log passwords or tokens. Before adding uploads, Confirm the selected source folder and file types before enabling uploads. Keep per-account SHA-256 upload history; reconcile with cloud status; handle incomplete downloads, filename collisions, 401, 429, quota and retryable failures. Never delete local/cloud files. Add network constraint to scheduled upload job and bounded batches, with explicit user opt-in. No credentials or account data in the repository.
-
-## Smoke checks
-
-1. Deny storage permission: no scan.
-2. Grant it: scan Download and verify nested ebook files, ignore other extensions.
-3. Enable background, close app, wait for scheduler, reopen and inspect last scan.
-4. Reboot and verify persisted job; revoke permission and verify scanning stops.
-5. Verify original Doner app remains unchanged.
+Suggested device checks: deny/grant file permission, scan one ebook, choose the correct store and sign in, test manual sync using a single non-sensitive book, verify cloud display, synchronize again and verify no duplicate, then enable background syncing. Check nested files, both network settings, and revocation. Android may defer jobs in Doze and after force-stop. Do not enable automatic uploading if the Download folder contains private PDFs you do not intend to send to your own PocketBook account.
