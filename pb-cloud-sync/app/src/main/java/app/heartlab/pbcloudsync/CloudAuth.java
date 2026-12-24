@@ -12,7 +12,8 @@ final class CloudAuth {
     private static final String BASE="https://cloud.pocketbook.com/api/v2.0/";
     static final class ApiException extends IOException {
         final int status, code;
-        ApiException(int status,int code,String stage){super(stage+": HTTP "+status+(code>=0?", PB code "+code:""));this.status=status;this.code=code;}
+        ApiException(int status,int code,String stage){this(status,code,stage,"");}
+        ApiException(int status,int code,String stage,String message){super(stage+": HTTP "+status+(code>=0?", PB code "+code:"")+(message.isEmpty()?"":" — "+message));this.status=status;this.code=code;}
     }
     static final class Provider {
         final String alias,shop,name,loggedBy; final boolean twoFactor, direct;
@@ -26,23 +27,57 @@ final class CloudAuth {
     interface Transport{Object send(String method,String path,JSONObject body,String token,byte[] bytes)throws Exception;}
     static Transport transport=CloudAuth::networkRequest;
     static Object request(String method,String path,JSONObject body,String token,byte[] bytes)throws Exception{return transport.send(method,path,body,token,bytes);}
+    interface FileTransport{Object send(String path,String token,File file,long length)throws Exception;}
+    static FileTransport fileTransport=CloudAuth::networkFileRequest;
+    interface Writer{void write(OutputStream out)throws Exception;}
+    private static void writeBytes(OutputStream out,byte[] payload)throws Exception{
+        for(int i=0;i<payload.length;i+=65536){
+            if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+            out.write(payload,i,Math.min(65536,payload.length-i));
+        }
+    }
     private static Object networkRequest(String method,String path,JSONObject body,String token,byte[] bytes)throws Exception{
+        byte[] payload=bytes!=null?bytes:body!=null?body.toString().getBytes(StandardCharsets.UTF_8):null;
+        return network(method,path,token,payload==null?-1:payload.length,bytes!=null?"application/octet-stream":"application/json",
+                payload==null?null:out->writeBytes(out,payload));
+    }
+    private static Object networkFileRequest(String path,String token,File file,long length)throws Exception{
+        return network("PUT",path,token,length,"application/octet-stream",out->{
+            try(InputStream in=new FileInputStream(file)){
+                byte[] buf=new byte[65536];long remaining=length;int n;
+                while(remaining>0){
+                    if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+                    n=in.read(buf,0,(int)Math.min(buf.length,remaining));if(n<0)throw new IOException("Файл изменился во время чтения");
+                    out.write(buf,0,n);remaining-=n;
+                }
+                if(in.read()!=-1)throw new IOException("Файл изменился во время чтения");
+            }
+        });
+    }
+    static String safeFileError(String message){
+        if(message==null)return "";
+        String safe=message.replaceAll("[\\p{Cntrl}]"," ").replaceAll("(?i)https?://\\S+","[URL]").replaceAll("(?i)(?:bearer|access_token|refresh_token|client_secret)\\s*[:=]?\\s*\\S+","[скрыто]").trim();
+        return safe.length()>220?safe.substring(0,220)+"…":safe;
+    }
+    private static Object network(String method,String path,String token,long length,String type,Writer writer)throws Exception{
         if(Thread.currentThread().isInterrupted())throw new InterruptedException();
         HttpsURLConnection c=(HttpsURLConnection)new URL(BASE+path).openConnection();
         try{
             c.setInstanceFollowRedirects(false);c.setUseCaches(false);c.setConnectTimeout(15000);c.setReadTimeout(60000);c.setRequestMethod(method);
             c.setRequestProperty("Accept","application/json");c.setRequestProperty("Accept-Language","ru");
             if(token!=null)c.setRequestProperty("Authorization","Bearer "+token);
-            byte[] payload=bytes!=null?bytes:body!=null?body.toString().getBytes(StandardCharsets.UTF_8):null;
-            if(payload!=null){c.setDoOutput(true);c.setRequestProperty("Content-Type",bytes!=null?"application/octet-stream":"application/json");c.setFixedLengthStreamingMode(payload.length);
-                try(OutputStream out=c.getOutputStream()){for(int i=0;i<payload.length;i+=65536){if(Thread.currentThread().isInterrupted())throw new InterruptedException();out.write(payload,i,Math.min(65536,payload.length-i));}}}
+            if(writer!=null){c.setDoOutput(true);c.setRequestProperty("Content-Type",type);c.setFixedLengthStreamingMode(length);
+                try(OutputStream out=c.getOutputStream()){writer.write(out);}}
             int status=c.getResponseCode(); boolean ok=status>=200&&status<300;
             InputStream raw=ok?c.getInputStream():c.getErrorStream(); ByteArrayOutputStream response=new ByteArrayOutputStream();
             if(raw!=null)try(InputStream in=raw){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(response.size()+n>8*1024*1024)throw new IOException("Слишком большой ответ API");response.write(buf,0,n);}}
             Object parsed;try{parsed=new JSONTokener(response.toString("UTF-8")).nextValue();}catch(Exception e){parsed=null;}
             int code=parsed instanceof JSONObject?((JSONObject)parsed).optInt("error_code",-1):-1;
-            String stage=path.split("[/?]",2)[0];
-            if(!ok||code>0)throw new ApiException(status,code,stage);
+            String stage=method+" "+path.split("[/?]",2)[0];
+            if(!ok||code>0){
+                String details=path.startsWith("files/")&&parsed instanceof JSONObject?safeFileError(((JSONObject)parsed).optString("error_msg","")):"";
+                throw new ApiException(status,code,stage,details);
+            }
             if(parsed==null)throw new IOException("API не вернул JSON");
             return parsed;
         }finally{c.disconnect();}
@@ -105,30 +140,86 @@ final class CloudAuth {
     }
     static JSONObject books(String token,int offset)throws Exception{return obj("GET","books?limit=100&offset="+offset+"&status=available",null,token);}
     static String status(String token,String name,String hash)throws Exception{
-        try{return obj("GET","files/status/"+enc(name)+"?fast_hash="+hash,null,token).optString("status","unknown");}
+        try{return obj("GET","files/status/"+enc(name)+"?fast_hash="+enc(hash),null,token).optString("status","unknown");}
         catch(ApiException e){if(e.status==404)return "missing";if(e.status==403&&e.code!=222&&e.code!=223)return "unavailable";throw e;}
     }
+    static String digestParameter(String hexDigest)throws Exception{
+        // PocketBook explicitly supports base64 of the ASCII hex digest.
+        return enc(Base64.getEncoder().encodeToString(hexDigest.getBytes(StandardCharsets.US_ASCII)));
+    }
+    static String normalizeMd5(String value){
+        if(value==null)return "";
+        if(value.matches("(?i)[0-9a-f]{32}"))return value.toLowerCase(Locale.ROOT);
+        try{
+            byte[] decoded=Base64.getDecoder().decode(value);
+            if(decoded.length==16)return hex(decoded);
+            String ascii=new String(decoded,StandardCharsets.US_ASCII);
+            if(ascii.matches("(?i)[0-9a-f]{32}"))return ascii.toLowerCase(Locale.ROOT);
+        }catch(IllegalArgumentException ignored){}
+        return "";
+    }
+    static JSONObject verifyUpload(Object raw,String expectedMd5,long total)throws Exception{
+        if(!(raw instanceof JSONObject))throw new IOException("Неожиданный ответ загрузки");
+        JSONObject reply=(JSONObject)raw;
+        String remoteHash=reply.optString("fast_hash","");
+        if(remoteHash.isEmpty()||reply.isNull("fast_hash")||reply.optString("name","").isEmpty()||reply.isNull("name"))
+            throw new IOException("Облако не вернуло идентификатор книги");
+        long actual=reply.optLong("bytes",-1);
+        if(actual>=0&&actual!=total)throw new IOException("Сервер подтвердил другой размер книги");
+        String actualMd5=normalizeMd5(reply.optString("md5_hash",""));
+        if(!actualMd5.isEmpty()&&!expectedMd5.equalsIgnoreCase(actualMd5))
+            throw new IOException("Сервер подтвердил другую контрольную сумму");
+        if(actualMd5.isEmpty()&&!expectedMd5.equalsIgnoreCase(remoteHash)&&actual!=total)
+            throw new IOException("Облако не подтвердило контрольную сумму или размер книги");
+        return reply;
+    }
+    private static final int CHUNK=5*1024*1024;
+    private static JSONObject whole(String token,File f,String base,String md5,long total)throws Exception{
+        byte[] small=null;
+        if(total<=CHUNK){
+            small=new byte[(int)total];
+            try(RandomAccessFile in=new RandomAccessFile(f,"r")){in.readFully(small);if(in.read()!=-1)throw new IOException("Файл изменился во время чтения");}
+            if(!hex(MessageDigest.getInstance("MD5").digest(small)).equals(md5))throw new IOException("Файл изменился во время чтения");
+        }
+        // fast_hash is optional for whole files; let the server calculate its own identifier.
+        // On a documented checksum rejection, retry once without the optional client checksum.
+        for(int attempt=0;attempt<2;attempt++){
+            String path=base+(attempt==0?"&file_md5="+digestParameter(md5):"");
+            try{
+                Object raw=small!=null?request("PUT",path,null,token,small):fileTransport.send(path,token,f,total);
+                return verifyUpload(raw,md5,total);
+            }catch(ApiException e){if(attempt==1||e.status!=400||e.code!=336)throw e;}
+        }
+        throw new IOException("Не удалось отправить книгу");
+    }
     static JSONObject upload(String token,File f,String remote,String md5)throws Exception{
-        long total=f.length();int chunkSize=5*1024*1024;boolean chunked=total>chunkSize;long offset=0;String uploadId="";
-        String base="files/"+enc(remote)+"?fast_hash="+md5+"&force_overwrite=0&source=pb-cloud-sync";
+        long total=f.length();
+        if(total<=0)throw new IOException("Пустая книга");
+        String base="files/"+enc(remote)+"?force_overwrite=0&source=bookferry";
+        if(total<=CHUNK)return whole(token,f,base,md5,total);
+        long offset=0;String uploadId="";
         try(RandomAccessFile in=new RandomAccessFile(f,"r")){
             while(offset<total){
                 if(Thread.currentThread().isInterrupted())throw new InterruptedException();
-                int length=(int)Math.min(chunkSize,total-offset);byte[] chunk=new byte[length];in.seek(offset);in.readFully(chunk);
-                String path=base;
-                if(chunked){path+="&offset="+offset+"&total_size="+total+"&chunk_md5="+hex(MessageDigest.getInstance("MD5").digest(chunk));if(!uploadId.isEmpty())path+="&upload_id="+enc(uploadId);}
-                else path+="&file_md5="+md5;
+                int length=(int)Math.min(CHUNK,total-offset);byte[] chunk=new byte[length];in.seek(offset);in.readFully(chunk);
+                String path=base+"&fast_hash="+md5+"&offset="+offset+"&total_size="+total+"&chunk_md5="+digestParameter(hex(MessageDigest.getInstance("MD5").digest(chunk)));
+                if(!uploadId.isEmpty())path+="&upload_id="+enc(uploadId);
                 JSONObject reply=null;
                 for(int attempt=0;;attempt++){
                     try{Object raw=request("PUT",path,null,token,chunk);if(!(raw instanceof JSONObject))throw new IOException("Неожиданный ответ загрузки");reply=(JSONObject)raw;break;}
                     catch(ApiException e){if(attempt>=1||!(e.status==503||e.status==524||(e.status==409&&e.code!=303)))throw e;Thread.sleep(5000);}
-                    catch(java.net.SocketTimeoutException e){if(attempt>=1||!chunked||uploadId.isEmpty())throw e;Thread.sleep(3000);}
+                    catch(java.net.SocketTimeoutException e){if(attempt>=1||uploadId.isEmpty())throw e;Thread.sleep(3000);}
                 }
                 offset+=length;
-                if(offset==total){if(!md5.equalsIgnoreCase(reply.optString("fast_hash"))||reply.optString("name").isEmpty())throw new IOException("API не подтвердил хеш загруженной книги");return reply;}
+                if(offset==total)return verifyUpload(reply,md5,total);
                 uploadId=reply.optString("upload_id");if(uploadId.isEmpty()||reply.optLong("offset",-1)!=offset)throw new IOException("API вернул неверное смещение загрузки");
             }
+        }catch(ApiException e){
+            // The cloud explicitly rejected the checksum. A complete binary request is documented
+            // and does not require a client-selected fast_hash. No overwrite is allowed.
+            if(e.status==400&&e.code==336)return whole(token,f,base,md5,total);
+            throw e;
         }
-        throw new IOException("Пустая книга");
+        throw new IOException("Не удалось отправить книгу");
     }
 }

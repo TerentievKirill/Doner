@@ -51,8 +51,8 @@ final class CloudSync {
             final int page=offset;JSONObject response=s.call(t->CloudAuth.books(t,page));JSONArray items=response.optJSONArray("items");
             if(items==null)throw new IOException("API не вернул список книг");
             for(int i=0;i<items.length();i++){
-                JSONObject b=items.getJSONObject(i);String h=b.optString("fast_hash","");if(h.matches("(?i)[a-f0-9]{32}"))r.hashes.add(h.toLowerCase(Locale.ROOT));
-                String md5=b.optString("md5_hash","");try{byte[] raw=java.util.Base64.getDecoder().decode(md5);if(raw.length==16)r.hashes.add(CloudAuth.hex(raw));}catch(Exception ignored){}
+                JSONObject b=items.getJSONObject(i);String h=b.optString("fast_hash","");if(!h.isEmpty()&&!b.isNull("fast_hash"))r.hashes.add(h.toLowerCase(Locale.ROOT));
+                String md5=CloudAuth.normalizeMd5(b.optString("md5_hash",""));if(!md5.isEmpty())r.hashes.add(md5);
                 String name=b.optString("name","");if(!name.isEmpty())r.names.add(name.toLowerCase(Locale.ROOT));
             }
             offset+=items.length();if(items.length()==0||offset>=response.optInt("total",Integer.MAX_VALUE)||items.length()<100)break;
@@ -76,12 +76,12 @@ final class CloudSync {
                 Digests h=hashes(f);
                 if(f.length()!=length||f.lastModified()!=mtime){remaining++;continue;}
                 if(sent.contains(h.sha)){pending++;continue;}
-                String previous=ledger.getString(h.sha,"");
-                if(previous.equals("done")||remote.hashes.contains(h.md5)){ledger.edit().putString(h.sha,"done").apply();skipped++;continue;}
+                String previous=ledger.getString(h.sha,"");String serverHash=ledger.getString("cloud_"+h.sha,h.md5);
+                if(previous.equals("done")||remote.hashes.contains(h.md5)||remote.hashes.contains(serverHash.toLowerCase(Locale.ROOT))){ledger.edit().putString(h.sha,"done").apply();skipped++;continue;}
                 final String name=f.getName();String state;
-                try{state=session.call(t->CloudAuth.status(t,name,h.md5));}
+                try{state=session.call(t->CloudAuth.status(t,name,serverHash));}
                 catch(CloudAuth.ApiException e){
-                    if(e.status==415||e.status==400||e.status==422){failed++;problem=e.getMessage();continue;}
+                    if(e.status==415||e.status==400||e.status==422){failed++;problem=name+": "+e.getMessage();continue;}
                     throw e;
                 }
                 if("done".equals(state)){ledger.edit().putString(h.sha,"done").apply();remote.hashes.add(h.md5);skipped++;continue;}
@@ -92,12 +92,12 @@ final class CloudSync {
                 String dest=remote.names.contains(name.toLowerCase(Locale.ROOT))?uniqueName(name,h.md5):name;
                 try{
                     if(!SyncSettings.unchanged(c,scan.revision))throw new InterruptedException();
-                    session.call(t->CloudAuth.upload(t,f,dest,h.md5));
+                    JSONObject reply=session.call(t->CloudAuth.upload(t,f,dest,h.md5));
                     if(f.length()!=length||f.lastModified()!=mtime){remaining++;continue;}
-                    ledger.edit().putString(h.sha,"pending").commit();sent.add(h.sha);remote.names.add(dest.toLowerCase(Locale.ROOT));uploaded++;
+                    ledger.edit().putString(h.sha,"pending").putString("cloud_"+h.sha,reply.getString("fast_hash")).commit();sent.add(h.sha);remote.names.add(dest.toLowerCase(Locale.ROOT));uploaded++;
                 }catch(CloudAuth.ApiException e){
                     if(e.status==409&&e.code==303){ledger.edit().putString(h.sha,"pending").commit();sent.add(h.sha);pending++;continue;}
-                    if(e.status==415||e.status==400||e.status==422){failed++;problem=e.getMessage();continue;}
+                    if(e.status==415||e.status==400||e.status==422){failed++;problem=name+": "+e.getMessage();continue;}
                     throw e;
                 }
             }

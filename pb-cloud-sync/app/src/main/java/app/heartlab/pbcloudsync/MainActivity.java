@@ -73,7 +73,7 @@ public final class MainActivity extends Activity {
             catch(Exception e){startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}
         });
         Ui.gap(this,page,18);
-        Ui.text(this,page,"Оригиналы книг остаются на телефоне. BookFerry 0.4.0",13,Ui.MUTED,false);
+        Ui.text(this,page,"Оригиналы книг остаются на телефоне. BookFerry 0.4.1",13,Ui.MUTED,false);
     }
     @Override protected void onResume(){super.onResume();prefs.registerOnSharedPreferenceChangeListener(listener);if(prefs.getBoolean("automatic",false)&&ready())ScanJob.schedule(this);refresh();}
     @Override protected void onPause(){prefs.unregisterOnSharedPreferenceChangeListener(listener);super.onPause();}
