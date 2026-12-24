@@ -13,6 +13,7 @@ final class BookScanner {
     static final class Result {
         final List<String> books=new ArrayList<>();
         final List<File> roots=new ArrayList<>();
+        final Set<String> formats=new HashSet<>();
         int inaccessible;
         long revision;
     }
@@ -30,11 +31,12 @@ final class BookScanner {
         return child.getPath().startsWith(root.getPath()+File.separator);
     }
     static boolean allowed(Result result,File file){
+        if(!isBook(file.getName(),result.formats))return false;
         for(File root:result.roots)if(within(root,file))return true;
         return false;
     }
     static Result scanDirectories(List<File> roots, Set<String> formats) throws IOException, InterruptedException {
-        Result result=new Result();
+        Result result=new Result();result.formats.addAll(formats);
         Set<String> visited=new HashSet<>(),files=new HashSet<>();
         for(File selected:roots){
             File root;

@@ -48,6 +48,7 @@ public class BookScannerTest {
         assertEquals(new HashSet<>(Arrays.asList(ebook.getCanonicalPath(),nestedBook.getCanonicalPath(),third.getCanonicalPath())),new HashSet<>(result.books));
         assertEquals(3,result.books.size());
         assertTrue(BookScanner.allowed(result,third.getCanonicalFile()));
+        assertFalse(BookScanner.allowed(result,new File(root,"private.pdf").getCanonicalFile()));
         assertFalse(BookScanner.allowed(result,temp.getRoot().getCanonicalFile()));
         assertFalse(BookScanner.isBook("book.fb2.zip",Collections.singleton("fb2")));
     }
