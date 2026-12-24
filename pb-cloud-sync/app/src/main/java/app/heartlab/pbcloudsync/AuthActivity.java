@@ -15,33 +15,55 @@ public final class AuthActivity extends Activity {
     private LinearLayout content;
     private EditText email,password,shopQuery,client,secret;
     private TextView status;
-    private Button find,advanced,verify,logout;
+    private Button find,advanced,verify,logout,advancedToggle;
+    private LinearLayout advancedPanel;
     private boolean busy;
     private interface Task {void run()throws Exception;}
     @Override public void onCreate(Bundle state){
         super.onCreate(state);getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);store=new TokenStore(this);
-        content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);int pad=(int)(24*getResources().getDisplayMetrics().density);content.setPadding(pad,pad,pad,pad);
-        ScrollView scroll=new ScrollView(this);scroll.addView(content);setContentView(scroll);scroll.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets b=insets.getInsets(android.view.WindowInsets.Type.systemBars());v.setPadding(b.left,b.top,b.right,b.bottom);return insets;});
-        TextView title=new TextView(this);title.setText("PocketBook Cloud");title.setTextSize(25);content.addView(title);status=new TextView(this);content.addView(status);
-        email=field("Email / логин магазина",false);password=field("Пароль",true);shopQuery=field("Магазин (необязательно, поиск по названию)",false);
-        find=button("Выбрать магазин и войти",()->{
+        LinearLayout page=Ui.page(this);
+        Ui.text(this,page,"Подключение к PocketBook",26,Ui.INK,true);
+        Ui.text(this,page,"Войдите в тот же аккаунт, который используете на читалке.",15,Ui.MUTED,false);
+        content=Ui.card(this,page);
+        status=Ui.text(this,content,"",15,Ui.INK,true);
+        Ui.gap(this,content,12);
+        Ui.text(this,content,"Email или логин",14,Ui.MUTED,true);
+        email=field("Ваш email",false);
+        Ui.text(this,content,"Пароль",14,Ui.MUTED,true);
+        password=field("Пароль PocketBook",true);
+        Ui.text(this,content,"Магазин",14,Ui.MUTED,true);
+        shopQuery=field("Название магазина (необязательно)",false);
+        Ui.text(this,content,"Если оставить поле пустым, покажем доступные магазины PocketBook.",13,Ui.MUTED,false);
+        find=button("Выбрать магазин и войти",true,()->{
             String user=email.getText().toString().trim(),query=shopQuery.getText().toString().trim();if(user.isEmpty()||password.length()==0){show("Введите логин и пароль");return;}
             task("Получаю магазины…",()->choose(user,CloudAuth.shops(query),"",""));
         });
-        TextView help=new TextView(this);help.setText("Если вашего магазина нет или требуется двухфакторный вход, используйте зарегистрированные в PocketBook ключи приложения. Не вводите ключи чужих приложений.");content.addView(help);
-        client=field("Свой API client_id (необязательно)",false);secret=field("Свой API client_secret (необязательно)",true);
-        advanced=button("Вход через API-ключи",()->{
+        LinearLayout more=Ui.card(this,page);
+        advancedToggle=Ui.button(this,more,"Расширенный вход",false,v->{
+            boolean visible=advancedPanel.getVisibility()==android.view.View.VISIBLE;
+            advancedPanel.setVisibility(visible?android.view.View.GONE:android.view.View.VISIBLE);
+            advancedToggle.setText(visible?"Расширенный вход":"Скрыть расширенный вход");
+        });
+        advancedPanel=new LinearLayout(this);advancedPanel.setOrientation(LinearLayout.VERTICAL);more.addView(advancedPanel);
+        advancedPanel.setVisibility(android.view.View.GONE);content=advancedPanel;
+        Ui.text(this,content,"Только если магазин не найден или требуется 2FA. Для обычного входа ключи не нужны.",14,Ui.MUTED,false);
+        client=field("Свой API client_id",false);secret=field("Свой API client_secret",true);
+        advanced=button("Вход через API-ключи",true,()->{
             String user=email.getText().toString().trim(),id=client.getText().toString().trim(),key=secret.getText().toString();if(user.isEmpty()||password.length()==0||id.isEmpty()||key.isEmpty()){show("Нужны логин, пароль и свои API-ключи");return;}
             task("Поиск провайдеров…",()->choose(user,CloudAuth.providers(user,id,key),id,key));
         });
-        verify=button("Проверить подключение",()->task("Проверка…",()->{CloudSync.Session session=new CloudSync.Session(store);session.call(CloudAuth::verify);show("Подключение подтверждено");}));
-        logout=button("Удалить сессию с телефона",()->{ScanJob.prefs(this).edit().putBoolean("automatic",false).apply();ScanJob.cancel(this);store.clear();show("Вы не вошли");});
-        try{JSONObject s=store.read();show(s==null?"Вы не вошли":"Сессия: "+s.optString("email"));}catch(Exception e){show("Не удалось прочитать сессию. Войдите заново.");}
+        content=Ui.card(this,page);
+        verify=button("Проверить подключение",false,()->task("Проверка…",()->{CloudSync.Session session=new CloudSync.Session(store);session.call(CloudAuth::verify);show("Подключение подтверждено");}));
+        logout=button("Выйти из аккаунта",false,()->new AlertDialog.Builder(this).setTitle("Выйти из PocketBook Cloud?")
+                .setMessage("Автосинхронизация будет выключена. Книги в облаке и на телефоне останутся.")
+                .setNegativeButton("Отмена",null).setPositiveButton("Выйти",(d,w)->{ScanJob.prefs(this).edit().putBoolean("automatic",false).apply();ScanJob.cancel(this);store.clear();show("Вы не вошли");}).show());
+        button("Назад",false,()->finish());
+        try{JSONObject s=store.read();if(s!=null)email.setText(s.optString("email"));show(s==null?"Вы не вошли":"Подключено: "+s.optString("email"));}catch(Exception e){show("Не удалось прочитать сессию. Войдите заново.");}
     }
-    private EditText field(String hint,boolean secure){EditText x=new EditText(this);x.setHint(hint);x.setSingleLine(true);x.setSaveEnabled(false);x.setInputType(InputType.TYPE_CLASS_TEXT|(secure?InputType.TYPE_TEXT_VARIATION_PASSWORD:InputType.TYPE_TEXT_VARIATION_NORMAL));content.addView(x);return x;}
-    private Button button(String label,Runnable action){Button b=new Button(this);b.setText(label);b.setOnClickListener(v->action.run());content.addView(b);return b;}
+    private EditText field(String hint,boolean secure){EditText x=new EditText(this);x.setHint(hint);x.setSingleLine(true);x.setSaveEnabled(false);x.setTextSize(16);x.setInputType(InputType.TYPE_CLASS_TEXT|(secure?InputType.TYPE_TEXT_VARIATION_PASSWORD:InputType.TYPE_TEXT_VARIATION_NORMAL));content.addView(x);return x;}
+    private Button button(String label,boolean primary,Runnable action){return Ui.button(this,content,label,primary,v->action.run());}
     private void choose(String user,List<CloudAuth.Provider> providers,String id,String key){
-        runOnUiThread(()->{if(isFinishing()||isDestroyed())return;String[] labels=new String[providers.size()];for(int i=0;i<labels.length;i++)labels[i]=providers.get(i).toString();
+        runOnUiThread(()->{if(isFinishing()||isDestroyed())return;if(providers.isEmpty()){show("Магазины не найдены. Попробуйте другое название.");return;}String[] labels=new String[providers.size()];for(int i=0;i<labels.length;i++)labels[i]=providers.get(i).toString();
             new AlertDialog.Builder(this).setTitle("Выберите ваш магазин").setItems(labels,(d,n)->{
                 CloudAuth.Provider p=providers.get(n);
                 if(p.twoFactor && p.direct){show("Для этого магазина требуется 2FA: используйте вход через свои API-ключи.");return;}
@@ -53,7 +75,7 @@ public final class AuthActivity extends Activity {
     private void login(String user,CloudAuth.Provider p,String id,String key,String code){
         String pass=password.getText().toString();password.setText("");secret.setText("");if(pass.isEmpty()){show("Введите пароль снова");return;}
         task("Вход…",()->{JSONObject tokens=CloudAuth.login(user,pass,p,id,key,code);String account=CloudAuth.verify(tokens.getString("access_token"));
-            ScanJob.prefs(this).edit().putBoolean("automatic",false).apply();ScanJob.cancel(this);store.save(tokens,user,account);show("Вход подтверждён: "+user);});
+            ScanJob.prefs(this).edit().putBoolean("automatic",false).apply();ScanJob.cancel(this);store.save(tokens,user,account);show("Вход подтверждён: "+user);runOnUiThread(()->{if(!isDestroyed()){Toast.makeText(this,"PocketBook Cloud подключён",Toast.LENGTH_SHORT).show();finish();}});});
     }
     private void show(String message){runOnUiThread(()->{if(!isDestroyed())status.setText(message);});}
     private void task(String progress,Task op){

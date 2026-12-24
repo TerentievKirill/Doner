@@ -63,15 +63,14 @@ final class CloudSync {
         Session session=new Session(new TokenStore(c));SharedPreferences prefs=ScanJob.prefs(c);
         SharedPreferences ledger=c.getSharedPreferences("sync_ledger_"+session.account,Context.MODE_PRIVATE);
         Remote remote=library(session);
-        File root=Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).getCanonicalFile();
         Set<String> sent=new HashSet<>();int uploaded=0,skipped=0,pending=0,failed=0,remaining=0;String problem="";
         try{
-            for(String rel:scan.books){
-                session.check();if(automatic&&!prefs.getBoolean("automatic",false))break;
+            for(String path:scan.books){
+                session.check();if(!SyncSettings.unchanged(c,scan.revision))throw new InterruptedException();if(automatic&&!prefs.getBoolean("automatic",false))break;
                 if(!Environment.isExternalStorageManager())throw new IOException("Нет доступа к файлам");
                 if(prefs.getBoolean("wifi_only",true)&&!ScanJob.allowedNetwork(c))throw new IOException("Ожидание Wi-Fi или другой безлимитной сети");
-                File f=new File(root,rel).getCanonicalFile();
-                if(!f.getPath().startsWith(root.getPath()+File.separator)||!f.isFile()||f.length()==0){skipped++;continue;}
+                File f=new File(path).getCanonicalFile();
+                if(!BookScanner.allowed(scan,f)||!f.isFile()||f.length()==0){skipped++;continue;}
                 long length=f.length(),mtime=f.lastModified();
                 if(System.currentTimeMillis()-mtime<30000){remaining++;continue;}
                 Digests h=hashes(f);
@@ -92,6 +91,7 @@ final class CloudSync {
                 if(previous.equals("pending")&&"unavailable".equals(state)){pending++;continue;}
                 String dest=remote.names.contains(name.toLowerCase(Locale.ROOT))?uniqueName(name,h.md5):name;
                 try{
+                    if(!SyncSettings.unchanged(c,scan.revision))throw new InterruptedException();
                     session.call(t->CloudAuth.upload(t,f,dest,h.md5));
                     if(f.length()!=length||f.lastModified()!=mtime){remaining++;continue;}
                     ledger.edit().putString(h.sha,"pending").commit();sent.add(h.sha);remote.names.add(dest.toLowerCase(Locale.ROOT));uploaded++;
@@ -102,7 +102,7 @@ final class CloudSync {
                 }
             }
         }finally{
-            prefs.edit().putLong("last_sync",System.currentTimeMillis()).putInt("uploaded",uploaded).putInt("skipped",skipped)
+            if(SyncSettings.unchanged(c,scan.revision))prefs.edit().putLong("last_sync",System.currentTimeMillis()).putInt("uploaded",uploaded).putInt("skipped",skipped)
                     .putInt("pending",pending).putInt("failed",failed).putInt("remaining",remaining).putString("sync_problem",problem).apply();
         }
     }

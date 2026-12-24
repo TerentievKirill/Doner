@@ -1,6 +1,7 @@
 package app.heartlab.pbcloudsync;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.job.JobScheduler;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -9,151 +10,125 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.PowerManager;
 import android.provider.Settings;
-import android.view.View;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.Switch;
-import android.widget.TextView;
-import android.widget.Toast;
+import android.widget.*;
 import org.json.JSONArray;
+import org.json.JSONObject;
 import java.text.DateFormat;
-import java.util.Date;
+import java.util.*;
 
 public final class MainActivity extends Activity {
-    private TextView storage, battery, result;
-    private Button permission, scan;
+    private TextView account,storage,summary,stage,result,battery;
+    private Button accountButton,permission,scan,sync,preview;
     private Switch automatic,wifi;
     private boolean refreshing;
     private SharedPreferences prefs;
-    private final SharedPreferences.OnSharedPreferenceChangeListener listener =
-            (p, key) -> runOnUiThread(this::refresh);
-
-    @Override public void onCreate(Bundle state) {
-        super.onCreate(state);
-        prefs = ScanJob.prefs(this);
+    private final SharedPreferences.OnSharedPreferenceChangeListener listener=(p,k)->runOnUiThread(this::refresh);
+    @Override public void onCreate(Bundle state){
+        super.onCreate(state);prefs=ScanJob.prefs(this);
         if(!prefs.getBoolean("upload_v3_optin",false)){prefs.edit().putBoolean("automatic",false).putBoolean("upload_v3_optin",true).commit();ScanJob.cancel(this);}
-        ScrollView scroll = new ScrollView(this);
-        scroll.setClipToPadding(false);
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int)(24 * getResources().getDisplayMetrics().density);
-        content.setPadding(pad, pad, pad, pad);
-        scroll.addView(content);
-        setContentView(scroll);
-        scroll.setOnApplyWindowInsetsListener((v, insets) -> {
-            android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars());
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-            return insets;
+        LinearLayout page=Ui.page(this);
+        Ui.text(this,page,"BookFerry",32,Ui.INK,true);
+        Ui.text(this,page,"Книги с телефона на читалку",16,Ui.MUTED,false);
+        LinearLayout profile=Ui.card(this,page);
+        Ui.text(this,profile,"PocketBook Cloud",20,Ui.INK,true);
+        account=Ui.text(this,profile,"",15,Ui.MUTED,false);
+        accountButton=Ui.button(this,profile,"Подключить аккаунт",false,v->startActivity(new Intent(this,AuthActivity.class)));
+        LinearLayout source=Ui.card(this,page);
+        Ui.text(this,source,"Источник книг",20,Ui.INK,true);
+        storage=Ui.text(this,source,"",14,Ui.MUTED,false);
+        permission=Ui.button(this,source,"Разрешить доступ к файлам",true,v->{
+            try{startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,Uri.parse("package:"+getPackageName())));}
+            catch(Exception e){startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));}
         });
-        TextView title = new TextView(this);
-        title.setText("BookFerry");
-        title.setTextSize(28);
-        content.addView(title);
-        TextView subtitle = new TextView(this);
-        subtitle.setText("Версия 0.3.1 · Книги из Download в PocketBook Cloud. Исходные файлы не удаляются.");
-        content.addView(subtitle);
-        button(content, "Аккаунт PocketBook Cloud", v -> startActivity(new Intent(this, AuthActivity.class)));
-        storage = new TextView(this);
-        content.addView(storage);
-        permission = button(content, "Разрешить доступ к файлам", v -> {
-            try {
-                startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                        Uri.parse("package:" + getPackageName())));
-            } catch (android.content.ActivityNotFoundException e) {
-                startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
-            }
+        summary=Ui.text(this,source,"",15,Ui.INK,false);
+        Ui.button(this,source,"Папки и форматы",false,v->startActivity(new Intent(this,SettingsActivity.class)));
+        LinearLayout operation=Ui.card(this,page);
+        Ui.text(this,operation,"Синхронизация",20,Ui.INK,true);
+        stage=Ui.text(this,operation,"",15,Ui.MUTED,false);
+        sync=Ui.button(this,operation,"Синхронизировать сейчас",true,v->confirmSync());
+        scan=Ui.button(this,operation,"Проверить папки (без отправки)",false,v->{
+            if(ScanJob.scanNow(this)){Toast.makeText(this,"Ищем книги на телефоне",Toast.LENGTH_SHORT).show();refresh();}
+            else Toast.makeText(this,"Не удалось запустить поиск",Toast.LENGTH_SHORT).show();
         });
-        battery = new TextView(this);
-        content.addView(battery);
-        button(content, "Настройки батареи", v -> {
-            try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
-            catch (android.content.ActivityNotFoundException e) {
-                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
-            }
+        result=Ui.text(this,operation,"",15,Ui.INK,false);
+        preview=Ui.button(this,operation,"Список найденных файлов",false,v->showPreview());
+        LinearLayout settings=Ui.card(this,page);
+        Ui.text(this,settings,"Автосинхронизация",20,Ui.INK,true);
+        automatic=new Switch(this);automatic.setText("Автоматически отправлять новые книги");settings.addView(automatic);
+        automatic.setOnCheckedChangeListener((v,on)->{
+            if(refreshing)return;
+            if(on&&!ready()){Toast.makeText(this,"Сначала подключите аккаунт и разрешите доступ",Toast.LENGTH_SHORT).show();refresh();return;}
+            prefs.edit().putBoolean("automatic",on).apply();
+            if(on&&!ScanJob.schedule(this)){prefs.edit().putBoolean("automatic",false).apply();Toast.makeText(this,"Не удалось включить автосинхронизацию",Toast.LENGTH_SHORT).show();}
+            if(!on)ScanJob.cancel(this);
+            refresh();
         });
-        automatic = new Switch(this);
-        automatic.setText("Автозагрузка книг (примерно каждые 15 минут)");
-        automatic.setOnCheckedChangeListener((view, enabled) -> {
-            if (refreshing) return;
-            if (enabled && !hasAccount()) { Toast.makeText(this,"Войдите в PocketBook Cloud",Toast.LENGTH_SHORT).show();refresh();return; }
-            prefs.edit().putBoolean("automatic",enabled).apply();
-            if (enabled && !ScanJob.schedule(this)) {
-                prefs.edit().putBoolean("automatic",false).apply();
-                Toast.makeText(this, "Не удалось запланировать задачу", Toast.LENGTH_SHORT).show();
-                refresh();
-                return;
-            }
-            if (!enabled) ScanJob.cancel(this);
-            prefs.edit().putBoolean("automatic", enabled).apply();
+        Ui.text(this,settings,"Примерно каждые 15 минут, когда Android позволяет.",13,Ui.MUTED,false);
+        Ui.gap(this,settings,13);
+        wifi=new Switch(this);wifi.setText("Только Wi-Fi / безлимитная сеть");settings.addView(wifi);
+        wifi.setOnCheckedChangeListener((v,on)->{if(refreshing)return;prefs.edit().putBoolean("wifi_only",on).apply();ScanJob.cancel(this);if(prefs.getBoolean("automatic",false))ScanJob.schedule(this);refresh();});
+        battery=Ui.text(this,settings,"",13,Ui.MUTED,false);
+        Ui.button(this,settings,"Настройки энергосбережения",false,v->{
+            try{startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));}
+            catch(Exception e){startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}
         });
-        content.addView(automatic);
-        wifi=new Switch(this);wifi.setText("Только Wi-Fi / безлимитная сеть");
-        wifi.setOnCheckedChangeListener((v,on)->{if(refreshing)return;prefs.edit().putBoolean("wifi_only",on).apply();if(prefs.getBoolean("automatic",false)){ScanJob.cancel(this);ScanJob.schedule(this);}});content.addView(wifi);
-        button(content,"Синхронизировать сейчас",v->{
-            if(!hasAccount()){Toast.makeText(this,"Сначала войдите в облако",Toast.LENGTH_SHORT).show();return;}
-            new android.app.AlertDialog.Builder(this).setTitle("Отправить книги?")
-                .setMessage("Все новые книжные файлы из Download, включая подпапки и PDF, будут отправлены в ваш PocketBook Cloud. Исходники останутся на телефоне.")
-                .setPositiveButton("Отправить",(d,n)->Toast.makeText(this,ScanJob.syncNow(this)?"Синхронизация запланирована":"Не удалось запланировать",Toast.LENGTH_SHORT).show()).setNegativeButton("Отмена",null).show();
-        });
-        scan = button(content, "Проверить папку сейчас", v -> {
-            if (ScanJob.scanNow(this)) Toast.makeText(this, "Сканирование запущено", Toast.LENGTH_SHORT).show();
-            else Toast.makeText(this, "Не удалось запустить сканирование", Toast.LENGTH_SHORT).show();
-        });
-        result = new TextView(this);
-        result.setTextIsSelectable(true);
-        content.addView(result);
+        Ui.gap(this,page,18);
+        Ui.text(this,page,"Оригиналы книг остаются на телефоне. BookFerry 0.4.0",13,Ui.MUTED,false);
     }
-
-    private Button button(LinearLayout parent, String label, View.OnClickListener click) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setOnClickListener(click);
-        parent.addView(b);
-        return b;
+    @Override protected void onResume(){super.onResume();prefs.registerOnSharedPreferenceChangeListener(listener);if(prefs.getBoolean("automatic",false)&&ready())ScanJob.schedule(this);refresh();}
+    @Override protected void onPause(){prefs.unregisterOnSharedPreferenceChangeListener(listener);super.onPause();}
+    private JSONObject session(){try{return new TokenStore(this).read();}catch(Exception e){return null;}}
+    private boolean ready(){JSONObject s=session();return Environment.isExternalStorageManager()&&s!=null&&!s.optString("account").isEmpty();}
+    private void confirmSync(){
+        if(!ready())return;
+        new AlertDialog.Builder(this).setTitle("Отправить новые книги?").setMessage("BookFerry проверит выбранные папки, подпапки и форматы. Уже загруженные книги будут пропущены. Оригиналы останутся на телефоне.")
+                .setNegativeButton("Отмена",null).setPositiveButton("Отправить",(d,w)->{Toast.makeText(this,ScanJob.syncNow(this)?"Синхронизация запланирована":"Не удалось запланировать",Toast.LENGTH_SHORT).show();refresh();}).show();
     }
-
-    @Override protected void onResume() {
-        super.onResume();
-        prefs.registerOnSharedPreferenceChangeListener(listener);
-        if (prefs.getBoolean("automatic", false) && Environment.isExternalStorageManager()) ScanJob.schedule(this);
-        refresh();
+    private void showPreview(){
+        try{
+            JSONArray files=new JSONArray(prefs.getString("sample","[]"));
+            ArrayList<String> labels=new ArrayList<>();for(int i=0;i<files.length();i++)labels.add(files.getString(i));
+            int count=prefs.getInt("count",0);
+            if(count>files.length())labels.add("… и ещё "+(count-files.length())+" файлов");
+            if(labels.isEmpty())labels.add("Подходящих файлов нет");
+            new AlertDialog.Builder(this).setTitle("Найдено файлов: "+count).setItems(labels.toArray(new String[0]),null).setPositiveButton("Закрыть",null).show();
+        }catch(Exception e){Toast.makeText(this,"Список недоступен, выполните поиск снова",Toast.LENGTH_SHORT).show();}
     }
-
-    @Override protected void onPause() {
-        prefs.unregisterOnSharedPreferenceChangeListener(listener);
-        super.onPause();
+    private void refresh(){
+        boolean allowed=Environment.isExternalStorageManager();JSONObject s=session();
+        boolean connected=s!=null&&!s.optString("account").isEmpty();
+        account.setText(connected?"Подключено: "+s.optString("email"):"Войдите, чтобы отправлять книги на читалку.");
+        accountButton.setText(connected?"Управление аккаунтом":"Войти в PocketBook Cloud");
+        storage.setText(allowed?"Доступ к папкам разрешён":"Нужно разрешить доступ к файлам.");
+        permission.setVisibility(allowed?android.view.View.GONE:android.view.View.VISIBLE);
+        SyncSettings.Config config=SyncSettings.read(this);
+        ArrayList<String> paths=new ArrayList<>();for(java.io.File f:config.roots)paths.add(SyncSettings.folderLabel(this,f));
+        summary.setText(String.join("\n",paths)+"\nВыбрано форматов: "+config.formats.size()+" из "+BookScanner.FORMATS.size());
+        boolean configured=!config.roots.isEmpty()&&!config.formats.isEmpty();
+        sync.setEnabled(allowed&&connected&&configured);
+        scan.setEnabled(allowed&&configured);
+        automatic.setEnabled(allowed&&connected&&configured);
+        refreshing=true;automatic.setChecked(prefs.getBoolean("automatic",false)&&allowed&&connected);wifi.setChecked(prefs.getBoolean("wifi_only",true));refreshing=false;
+        String working=ScanJob.stage;
+        if(working.isEmpty()&&getSystemService(JobScheduler.class).getPendingJob(ScanJob.SYNC)!=null)working="Ожидаем подходящую сеть или запуск Android…";
+        stage.setText(working.isEmpty()?(connected?"Готово к синхронизации":"Сначала подключите аккаунт"):working);
+        long last=prefs.getLong("last_scan",0),lastSync=prefs.getLong("last_sync",0);
+        StringBuilder info=new StringBuilder();
+        if(last>0)info.append("Найдено книг: ").append(prefs.getInt("count",0)).append("\nПроверено: ").append(time(last));
+        else info.append("Папки ещё не проверялись");
+        int inaccessible=prefs.getInt("inaccessible",0);
+        if(inaccessible>0)info.append("\nНедоступных папок: ").append(inaccessible);
+        if(lastSync>0)info.append("\n\nПоследняя отправка: ").append(time(lastSync))
+                .append("\nОтправлено: ").append(prefs.getInt("uploaded",0))
+                .append("\nУже загружено: ").append(prefs.getInt("skipped",0))
+                .append("\nОбрабатывается облаком: ").append(prefs.getInt("pending",0))
+                .append("\nОжидают: ").append(prefs.getInt("remaining",0))
+                .append("\nОшибок: ").append(prefs.getInt("failed",0));
+        String problem=prefs.getString("sync_problem",""),error=prefs.getString("error","");
+        if(!problem.isEmpty())info.append("\n").append(problem);
+        if(!error.isEmpty())info.append("\nОшибка: ").append(error);
+        result.setText(info);preview.setVisibility(last>0?android.view.View.VISIBLE:android.view.View.GONE);
+        battery.setText(getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())?"Фоновая работа разрешена":"Если синхронизация задерживается, проверьте энергосбережение.");
     }
-
-    private boolean hasAccount(){try{org.json.JSONObject t=new TokenStore(this).read();return t!=null&&!t.optString("account").isEmpty();}catch(Exception e){return false;}}
-    private void refresh() {
-        boolean allowed = Environment.isExternalStorageManager();
-        boolean unrestricted = getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName());
-        storage.setText("Доступ к Download: " + (allowed ? "разрешён" : "не разрешён"));
-        battery.setText("Исключение из Doze: " + (unrestricted ? "да" : "нет (необязательно)"));
-        permission.setEnabled(!allowed);
-        automatic.setEnabled(allowed&&hasAccount());
-        scan.setEnabled(allowed);
-        refreshing = true;
-        automatic.setChecked(prefs.getBoolean("automatic", false) && allowed
-);
-        wifi.setChecked(prefs.getBoolean("wifi_only",true));
-        refreshing = false;
-        long last = prefs.getLong("last_scan", 0);
-        StringBuilder s = new StringBuilder();
-        if (last > 0) {
-            s.append("Последнее сканирование: ").append(DateFormat.getDateTimeInstance().format(new Date(last)))
-                    .append("\nНайдено книг: ").append(prefs.getInt("count", 0))
-                    .append("\nНедоступных папок: ").append(prefs.getInt("inaccessible", 0)).append("\n\n");
-            try {
-                JSONArray sample = new JSONArray(prefs.getString("sample", "[]"));
-                for (int i = 0; i < sample.length(); i++) s.append(sample.getString(i)).append('\n');
-                if (prefs.getInt("count",0) > sample.length()) s.append("…");
-            } catch (Exception ignored) {}
-        } else s.append("Сканирование ещё не выполнялось.");
-        if(prefs.getLong("last_sync",0)>0)s.append("\nСинхронизация: ").append(DateFormat.getDateTimeInstance().format(new Date(prefs.getLong("last_sync",0)))).append("\nПередано: ").append(prefs.getInt("uploaded",0)).append(" · уже в облаке/истории: ").append(prefs.getInt("skipped",0)).append(" · обработка: ").append(prefs.getInt("pending",0)).append(" · осталось: ").append(prefs.getInt("remaining",0)).append(" · ошибок: ").append(prefs.getInt("failed",0)).append("\n").append(prefs.getString("sync_problem",""));
-        String error = prefs.getString("error", "");
-        if (!error.isEmpty()) s.append("\nОшибка: ").append(error);
-        result.setText(s);
-    }
+    private String time(long t){return DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(new Date(t));}
 }

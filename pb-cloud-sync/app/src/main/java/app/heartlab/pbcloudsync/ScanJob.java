@@ -17,6 +17,7 @@ public final class ScanJob extends JobService {
     static final int MANUAL = 17002;
     static final int SYNC = 17003;
     private static final java.util.concurrent.locks.ReentrantLock LOCK=new java.util.concurrent.locks.ReentrantLock();
+    static volatile String stage="";
     static final String PREFS = "scan_state";
     private final java.util.Map<Integer,Thread> running = new java.util.HashMap<>();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -67,16 +68,21 @@ public final class ScanJob extends JobService {
             boolean acquired=false;
             try {
                 LOCK.lockInterruptibly();acquired=true;
-                BookScanner.Result result = BookScanner.scan();
+                stage="Ищем книги…";prefs(this).edit().putLong("update_tick",System.nanoTime()).apply();
+                BookScanner.Result result = BookScanner.scan(this);
+                if(!SyncSettings.unchanged(this,result.revision))throw new InterruptedException();
                 if (Thread.currentThread().isInterrupted()) return;
                 JSONArray sample = new JSONArray();
-                for (int i = 0; i < Math.min(100, result.books.size()); i++) sample.put(result.books.get(i));
+                for (int i = 0; i < Math.min(100, result.books.size()); i++) sample.put(SyncSettings.folderLabel(this,new java.io.File(result.books.get(i))));
                 prefs(this).edit().putInt("count", result.books.size())
                         .putInt("inaccessible", result.inaccessible)
                         .putString("sample", sample.toString())
                         .putLong("last_scan", System.currentTimeMillis()).remove("error").apply();
                 if(id==SYNC||id==PERIODIC){
-                    if(id==SYNC||prefs(this).getBoolean("automatic",false))CloudSync.run(this,result,id==PERIODIC);
+                    if(id==SYNC||prefs(this).getBoolean("automatic",false)){
+                        stage="Проверяем и отправляем книги…";prefs(this).edit().putLong("update_tick",System.nanoTime()).apply();
+                        CloudSync.run(this,result,id==PERIODIC);
+                    }
                 }
                 ok = true;
             } catch (InterruptedException e) {
@@ -85,13 +91,13 @@ public final class ScanJob extends JobService {
                 String info=(e instanceof CloudAuth.ApiException||e.getClass()==java.io.IOException.class&&e.getMessage()!=null&&e.getMessage().matches("^[А-Яа-яЁё].*"))?e.getMessage():e.getClass().getSimpleName();
                 prefs(this).edit().putString("error",info).apply();
             } finally {
-                if(acquired)LOCK.unlock();
+                if(acquired){stage="";prefs(this).edit().putLong("update_tick",System.nanoTime()).apply();LOCK.unlock();}
                 Thread current = Thread.currentThread();
                 boolean retry = !ok && id==SYNC && Environment.isExternalStorageManager();
                 main.post(() -> {
                     if (running.get(id) == current) {
                         running.remove(id);
-                        jobFinished(p, retry);
+                        jobFinished(p, retry);prefs(this).edit().putLong("update_tick",System.nanoTime()).apply();
                     }
                 });
             }

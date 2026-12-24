@@ -1,0 +1,8 @@
+<resources>
+    <style name="BookFerryTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#176D70</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">#EDF3F3</item>
+    </style>
+</resources>
