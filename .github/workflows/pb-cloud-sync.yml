@@ -1,4 +1,4 @@
-name: PB Cloud Sync APK
+name: BookFerry APK
 on:
   push:
     branches: [pb-cloud-sync]
@@ -52,6 +52,6 @@ jobs:
         working-directory: pb-cloud-sync
       - uses: actions/upload-artifact@v4
         with:
-          name: PB-Cloud-Sync-debug
+          name: BookFerry-debug
           path: pb-cloud-sync/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

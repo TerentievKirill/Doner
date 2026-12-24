@@ -1,12 +1,12 @@
-# PB Cloud Sync 0.3
+# BookFerry 0.3.1
 
 Native Android 11+ Java 17 utility; Doner Flutter sources are untouched.
 
 ## What it does
-- Explicit all-files permission; recursively scans shared Download for ebook formats only; never deletes or modifies books.
+- Explicit all-files permission; recursively scans shared Download for ebook and document formats: FB2, FB2.ZIP, EPUB, EPUB3, PDF, DJVU, DJV, MOBI, AZW, AZW3, PRC, PDB, CHM, CBZ, CBR, RTF, TXT, DOC, DOCX, HTML, HTM. Unrelated extensions and incomplete downloads (e.g. .part) are excluded; the cloud may reject individual unsupported or invalid files. Never deletes or modifies books.
 - PocketBook shop selection (public API listing/search), login by shop, and optional registered app credentials for account-provider lookup/2FA. No borrowed client secrets. Passwords and client keys are not persisted; OAuth tokens are encrypted in Android Keystore.
 - Manual local scan, explicit manual upload, opt-in background uploads (JobScheduler, ~15 min minimum, subject to OS deferral), default unmetered network constraint with switch.
-- Computes SHA-256 for per-account local upload history and full-file MD5 for documented cloud identifiers, loads current cloud library, checks status, never requests overwrite, uses separate names for collisions. Skips unstable/recent files; batches at most ten new transfers per job.
+- Computes SHA-256 for per-account local upload history and full-file MD5 for documented cloud identifiers, loads current cloud library, checks status, never requests overwrite, uses separate names for collisions. Skips unstable/recent files; processes the entire eligible queue without a file-count cap. If Android stops a job, the next sync checks the local ledger and remote status before uploading again.
 - Binary upload, 5 MiB chunks for larger files, verifies returned hash and offsets, handles 401 refresh once and distinguishes pending remote processing, duplicate, quota and API errors. No credentials or personal data are logged. Does not delete cloud items. Local history prevents automatic re-upload of books intentionally deleted remotely if they were previously confirmed.
 - Displays scan and last synchronization counters.
 
@@ -17,4 +17,4 @@ Official schema https://cloud.pocketbook.com/index.html?ui=scalar (OpenAPI 2.1.0
 JDK 17, Gradle 8.11.1, Android SDK platform 36; `gradle :app:testDebugUnitTest :app:assembleDebug`.
 APK: `app/build/outputs/apk/debug/app-debug.apk`.
 
-Suggested device checks: deny/grant file permission, scan one ebook, choose the correct store and sign in, test manual sync using a single non-sensitive book, verify cloud display, synchronize again and verify no duplicate, then enable background syncing. Check nested files, both network settings, and revocation. Android may defer jobs in Doze and after force-stop. Do not enable automatic uploading if the Download folder contains private PDFs you do not intend to send to your own PocketBook account.
+Suggested device checks: deny/grant file permission, scan one ebook, choose the correct store and sign in, test manual sync using a single non-sensitive book, verify cloud display, synchronize again and verify no duplicate, then enable background syncing. Check nested files, both network settings, and revocation. Android may defer jobs in Doze and after force-stop. Do not enable automatic uploading if the Download folder contains private PDF, DOC/DOCX, TXT or HTML documents you do not intend to send to your own PocketBook account.

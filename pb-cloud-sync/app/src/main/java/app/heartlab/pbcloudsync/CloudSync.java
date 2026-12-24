@@ -79,13 +79,17 @@ final class CloudSync {
                 if(sent.contains(h.sha)){pending++;continue;}
                 String previous=ledger.getString(h.sha,"");
                 if(previous.equals("done")||remote.hashes.contains(h.md5)){ledger.edit().putString(h.sha,"done").apply();skipped++;continue;}
-                final String name=f.getName();String state=session.call(t->CloudAuth.status(t,name,h.md5));
+                final String name=f.getName();String state;
+                try{state=session.call(t->CloudAuth.status(t,name,h.md5));}
+                catch(CloudAuth.ApiException e){
+                    if(e.status==415||e.status==400||e.status==422){failed++;problem=e.getMessage();continue;}
+                    throw e;
+                }
                 if("done".equals(state)){ledger.edit().putString(h.sha,"done").apply();remote.hashes.add(h.md5);skipped++;continue;}
                 if(isPending(state)){ledger.edit().putString(h.sha,"pending").apply();pending++;continue;}
                 if("deleted".equals(state)){ledger.edit().putString(h.sha,"done").apply();skipped++;continue;}
                 if("failed".equals(state)){failed++;problem="Облако не обработало одну из книг";continue;}
                 if(previous.equals("pending")&&"unavailable".equals(state)){pending++;continue;}
-                if(uploaded>=10){remaining++;continue;}
                 String dest=remote.names.contains(name.toLowerCase(Locale.ROOT))?uniqueName(name,h.md5):name;
                 try{
                     session.call(t->CloudAuth.upload(t,f,dest,h.md5));

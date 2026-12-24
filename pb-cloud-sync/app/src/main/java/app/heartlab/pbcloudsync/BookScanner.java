@@ -20,6 +20,10 @@ final class BookScanner {
     static Result scan() throws IOException, InterruptedException {
         if (!Environment.isExternalStorageManager()) throw new IOException("Нет доступа к файлам");
         File root = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+        return scanDirectory(root);
+    }
+
+    static Result scanDirectory(File root) throws IOException, InterruptedException {
         String rootPath = root.getCanonicalPath();
         Result result = new Result();
         ArrayDeque<File> queue = new ArrayDeque<>();
@@ -52,6 +56,9 @@ final class BookScanner {
         return n.endsWith(".fb2") || n.endsWith(".fb2.zip") || n.endsWith(".epub")
                 || n.endsWith(".pdf") || n.endsWith(".djvu") || n.endsWith(".mobi")
                 || n.endsWith(".azw3") || n.endsWith(".chm") || n.endsWith(".cbz")
-                || n.endsWith(".cbr") || n.endsWith(".rtf");
+                || n.endsWith(".cbr") || n.endsWith(".rtf") || n.endsWith(".djv")
+                || n.endsWith(".azw") || n.endsWith(".prc") || n.endsWith(".pdb")
+                || n.endsWith(".txt") || n.endsWith(".doc") || n.endsWith(".docx")
+                || n.endsWith(".html") || n.endsWith(".htm") || n.endsWith(".epub3");
     }
 }

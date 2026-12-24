@@ -47,11 +47,11 @@ public final class MainActivity extends Activity {
             return insets;
         });
         TextView title = new TextView(this);
-        title.setText("PB Cloud Sync");
+        title.setText("BookFerry");
         title.setTextSize(28);
         content.addView(title);
         TextView subtitle = new TextView(this);
-        subtitle.setText("Версия 0.3 · Книги из Download в PocketBook Cloud. Исходные файлы не удаляются.");
+        subtitle.setText("Версия 0.3.1 · Книги из Download в PocketBook Cloud. Исходные файлы не удаляются.");
         content.addView(subtitle);
         button(content, "Аккаунт PocketBook Cloud", v -> startActivity(new Intent(this, AuthActivity.class)));
         storage = new TextView(this);
@@ -93,7 +93,7 @@ public final class MainActivity extends Activity {
         button(content,"Синхронизировать сейчас",v->{
             if(!hasAccount()){Toast.makeText(this,"Сначала войдите в облако",Toast.LENGTH_SHORT).show();return;}
             new android.app.AlertDialog.Builder(this).setTitle("Отправить книги?")
-                .setMessage("Новые книжные файлы из Download, включая подпапки, будут отправлены в ваш PocketBook Cloud. Исходники останутся на телефоне.")
+                .setMessage("Все новые книжные файлы из Download, включая подпапки и PDF, будут отправлены в ваш PocketBook Cloud. Исходники останутся на телефоне.")
                 .setPositiveButton("Отправить",(d,n)->Toast.makeText(this,ScanJob.syncNow(this)?"Синхронизация запланирована":"Не удалось запланировать",Toast.LENGTH_SHORT).show()).setNegativeButton("Отмена",null).show();
         });
         scan = button(content, "Проверить папку сейчас", v -> {
